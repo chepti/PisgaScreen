@@ -12,7 +12,7 @@
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
  * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
- *   עד 5 קבצים; עד ~550KB כ-data URL; גדולים — קישור uc; כולל תת־תיקיות (עומק 2). זיהוי MIME לפי שם אם Drive מחזיר octet-stream.
+ *   עד 10 קבצים; קישורי תצוגה קלים (בלי base64 ב־HTML); כולל תת־תיקיות (עומק 2). זיהוי תמונה לפי MIME או סיומת בשם (גם באמצע השם, למשל scaled.jpg-123).
  *
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
  * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
@@ -233,29 +233,11 @@ function getHebrewDateLinesForJerusalemToday_() {
   }
 }
 
-function inferImageMimeFromName_(name) {
-  var n = String(name || '').toLowerCase();
-  if (n.endsWith('.png')) return 'image/png';
-  if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
-  if (n.endsWith('.gif')) return 'image/gif';
-  if (n.endsWith('.webp')) return 'image/webp';
-  if (n.endsWith('.bmp')) return 'image/bmp';
-  if (n.endsWith('.svg')) return 'image/svg+xml';
-  return 'image/jpeg';
-}
-
-function guessImageMime_(blob, fileName) {
-  var mt = String(blob.getContentType() || '').toLowerCase();
-  if (mt.indexOf('image/') === 0) return mt;
-  if (!mt || mt === 'application/octet-stream') return inferImageMimeFromName_(fileName);
-  return mt;
-}
-
 function isLikelyImageFile_(file) {
   var mt = String(file.getMimeType() || '').toLowerCase();
   if (mt.indexOf('image/') === 0) return true;
   var n = String(file.getName() || '').toLowerCase();
-  return /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(n);
+  return /\.(jpe?g|png|gif|webp|bmp|svg|avif)/i.test(n);
 }
 
 /**
@@ -278,15 +260,15 @@ function collectImagesFromFolderRecursive_(folder, depth, maxDepth, out) {
 }
 
 /**
- * תמונות לסליידשואו מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
- * קבצים עד ~800KB כ-data URL; גדולים יותר — uc?export=view (דורש תיקייה/קובץ פתוחים לצפייה).
+ * תמונות מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
+ * מחזיר קישורים קלים בלבד (בלי base64 ב־payload) — מונע חיתוך תשובה וטעינות כבדות.
+ * סדר: lh3 → בדפדפן נסיון גיבוי ל־thumbnail / uc אם נכשל.
  * @return {string[]}
  */
 function getDrivePublicImageUrls_() {
   var fid = PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID');
   if (!fid || !String(fid).trim()) return [];
-  var MAX_FILES = 5;
-  var MAX_BYTES = 550000;
+  var MAX_FILES = 10;
   try {
     var folder = DriveApp.getFolderById(String(fid).trim());
     var files = [];
@@ -296,18 +278,8 @@ function getDrivePublicImageUrls_() {
     });
     var out = [];
     for (var i = 0; i < files.length && out.length < MAX_FILES; i++) {
-      var file = files[i];
-      var blob = file.getBlob();
-      var n = blob.getBytes().length;
-      if (n === 0) continue;
-      var mt = guessImageMime_(blob, file.getName());
-      if (mt.indexOf('image/') !== 0) continue;
-      if (n <= MAX_BYTES) {
-        out.push('data:' + mt + ';base64,' + Utilities.base64Encode(blob.getBytes()));
-      } else {
-        var id = file.getId();
-        out.push('https://drive.google.com/uc?export=view&id=' + id);
-      }
+      var id = files[i].getId();
+      out.push('https://lh3.googleusercontent.com/d/' + id);
     }
     return out;
   } catch (e) {
