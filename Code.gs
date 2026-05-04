@@ -1,10 +1,20 @@
 /**
  * לוח פסגה — יישומון Web ל-Apps Script
  *
- * הגדרה (Script Properties):
- * - CALENDAR_ID — מזהה יומן (ברירת מחדל: mazkirutpisga@jerschools.org.il)
- * - SHEET_ID — מזהה גיליון אליו נכתב הלוח היומי (גיליון "לוח"); ללא זה — קריאה ישירה מהיומן
- * - DRIVE_FOLDER_ID — תיקייה עם תמונות לסליידשואו (ציבורי לצפייה או קישור תמונה)
+ * איפה מדביקים מזהים (לא בקוד — בפרויקט Apps Script):
+ * 1. פתחו את הפרויקט ב-script.google.com
+ * 2. שמאל למטה: ⚙️ "הגדרות הפרויקט" (Project settings)
+ * 3. למטה בסעיף "Script Properties" — "הוספת מאפיין סקריפט" (Add script property)
+ * 4. בשדה "Property" כותבים את השם המדויק, ב-"Value" מדביקים את המזהה
+ *
+ * מאפיינים אפשריים:
+ * - CALENDAR_ID — מזהה יומן (ברירת מחדל בקוד: mazkirutpisga@jerschools.org.il אם לא הגדרתם)
+ * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
+ *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
+ * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (פתחו את התיקייה בדפדפן, בכתובת:
+ *   https://drive.google.com/drive/folders/YYYYYYYY → ה-YYYYYYYY הוא DRIVE_FOLDER_ID)
+ *
+ * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצר/משתמש גיליון "לוח" לעריכה.
  *
  * תאריך עברי: המרה דרך hebcal JSON (תואם לשימוש ב-pyluach/hebcal כמקור לוח עברי)
  *
