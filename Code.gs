@@ -11,8 +11,8 @@
  * - CALENDAR_ID — מזהה יומן (ברירת מחדל בקוד: mazkirutpisga@jerschools.org.il אם לא הגדרתם)
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
- * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (פתחו את התיקייה בדפדפן, בכתובת:
- *   https://drive.google.com/drive/folders/YYYYYYYY → ה-YYYYYYYY הוא DRIVE_FOLDER_ID)
+ * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
+ *   עד 5 קבצים; קטנים מ־~320KB נשלחים כ-data URL (לא חובה "פתוח לכולם"). גדולים יותר — נסיון thumbnail (לרוב דורש שיתוף צפייה בקישור).
  *
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
  * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
@@ -166,14 +166,9 @@ function startOfTodayJerusalem_() {
   return parseDayKeyToStart_(key);
 }
 
+/** שעות בפורמט 24 שעות, אזור ירושלים */
 function formatTimeLabel_(d) {
-  var h = d.getHours();
-  var m = d.getMinutes();
-  var ampm = h >= 12 ? 'PM' : 'AM';
-  var h12 = h % 12;
-  if (h12 === 0) h12 = 12;
-  var mm = m < 10 ? '0' + m : String(m);
-  return h12 + ':' + mm + ' ' + ampm;
+  return Utilities.formatDate(d, 'Asia/Jerusalem', 'HH:mm');
 }
 
 /**
@@ -225,25 +220,38 @@ function getHebrewDateLinesForJerusalemToday_() {
 }
 
 /**
- * קישורי תצוגה לתמונות מתיקיית Drive (תמונות ציבוריות לצפייה)
+ * תמונות לסליידשואו מתיקיית Drive.
+ * קבצים עד ~320KB נשלחים כ-data URL (עובד גם בלי "פתוח לכולם" — הרצה כבעל היישומון).
+ * קבצים גדולים: נסיון קישור thumbnail (דורש לרוב שיתוף צפייה לכל מי שיש לו הקישור).
  * @return {string[]}
  */
 function getDrivePublicImageUrls_() {
   var fid = PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID');
   if (!fid || !String(fid).trim()) return [];
+  var MAX_FILES = 5;
+  var MAX_BYTES = 320000;
   try {
     var folder = DriveApp.getFolderById(String(fid).trim());
     var it = folder.getFiles();
-    var ids = [];
+    var files = [];
     while (it.hasNext()) {
       var f = it.next();
       var mt = String(f.getMimeType() || '');
-      if (mt.indexOf('image/') === 0) ids.push(f.getId());
+      if (mt.indexOf('image/') === 0) files.push(f);
     }
-    ids.sort();
+    files.sort(function (a, b) {
+      return String(a.getName()).localeCompare(String(b.getName()), 'he');
+    });
     var out = [];
-    for (var i = 0; i < ids.length; i++) {
-      out.push('https://drive.google.com/thumbnail?id=' + ids[i] + '&sz=w1200');
+    for (var i = 0; i < files.length && out.length < MAX_FILES; i++) {
+      var file = files[i];
+      var blob = file.getBlob();
+      var n = blob.getBytes().length;
+      if (n <= MAX_BYTES) {
+        out.push('data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()));
+      } else {
+        out.push('https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200');
+      }
     }
     return out;
   } catch (e) {
