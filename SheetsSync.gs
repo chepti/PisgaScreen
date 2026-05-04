@@ -101,7 +101,8 @@ function ensureSheetMergedForJerusalemToday_() {
   /** @type {Object<string, number>} eventId → מספר שורה בגיליון */
   var rowByEventId = {};
   if (lastRow >= 2) {
-    var data = sh.getRange(2, 1, lastRow, 7).getValues();
+    var numRows = lastRow - 1;
+    var data = sh.getRange(2, 1, numRows, 7).getValues();
     for (var r = 0; r < data.length; r++) {
       var row = data[r];
       var eid = String(row[0] || '').trim();
@@ -120,7 +121,7 @@ function ensureSheetMergedForJerusalemToday_() {
     var eHH = Utilities.formatDate(ev.getEndTime(), 'Asia/Jerusalem', 'HH:mm');
     if (rowByEventId[id]) {
       var si = rowByEventId[id];
-      sh.getRange(si, 3, si, 4).setValues([[sHH, eHH]]);
+      sh.getRange(si, 3, 1, 2).setValues([[sHH, eHH]]);
     } else {
       sh.appendRow([id, dayKey, sHH, eHH, parsed.title, parsed.facilitator, parsed.room]);
     }
@@ -140,7 +141,8 @@ function readScheduleRowsFromSheet_() {
   var dayKey = todayKeyJerusalem_();
   var last = sh.getLastRow();
   if (last < 2) return [];
-  var data = sh.getRange(2, 1, last, 7).getValues();
+  var numRows = last - 1;
+  var data = sh.getRange(2, 1, numRows, 7).getValues();
   var rows = [];
   for (var i = 0; i < data.length; i++) {
     var row = data[i];

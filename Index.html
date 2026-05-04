@@ -72,6 +72,7 @@
       align-items: stretch;
     }
     .sidebar {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -83,7 +84,42 @@
       max-height: 100vh;
       overflow: hidden;
     }
+    /* תמונות סלייד ברקע עמודת הסיידבר, מתחת לשכבת טורקיז שקופה */
+    .sidebar-media {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .sidebar-media .slide-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      opacity: 0;
+      transition: opacity 0.95s ease-in-out;
+    }
+    .sidebar-media .slide-bg.visible {
+      opacity: 1;
+    }
+    .sidebar-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      background: linear-gradient(165deg, rgba(0, 124, 138, 0.82) 0%, rgba(0, 77, 92, 0.76) 50%, rgba(0, 54, 61, 0.85) 100%);
+    }
+    .sidebar.has-slides .sidebar-veil {
+      opacity: 1;
+    }
     .sidebar-stack {
+      position: relative;
+      z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -114,36 +150,6 @@
       max-height: clamp(72px, 12vh, 130px);
       object-fit: contain;
     }
-    .slide-host {
-      flex: 1 1 auto;
-      width: calc(100% - 2rem);
-      margin-inline: 1rem;
-      min-height: min(28vh, 220px);
-      position: relative;
-      z-index: 1;
-      overflow: hidden;
-      border-radius: 12px;
-      clip-path: polygon(0 4%, 100% 0, 100% 96%, 0 100%);
-      box-shadow: 0 6px 24px rgba(0,0,0,0.22);
-      background: rgba(0,0,0,0.2);
-    }
-    .slide-host:not(.has-slides) {
-      display: none;
-    }
-    .slide-single {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      opacity: 0;
-      transition: opacity 0.95s ease-in-out;
-    }
-    .slide-single.visible {
-      opacity: 1;
-    }
     .datetime-stack {
       display: flex;
       flex-direction: column;
@@ -159,7 +165,7 @@
       color: var(--blue);
       letter-spacing: 0.06em;
       font-variant-numeric: tabular-nums;
-      text-shadow: 0 2px 14px rgba(0,0,0,0.35);
+      text-shadow: 0 2px 14px rgba(0,0,0,0.45), 0 0 18px rgba(0,0,0,0.25);
       animation: floatIn 1s ease-out 0.12s both;
     }
     .date-line {
@@ -168,6 +174,7 @@
       color: var(--yellow);
       text-align: center;
       line-height: 1.4;
+      text-shadow: 0 1px 10px rgba(0,0,0,0.5);
       animation: floatIn 1s ease-out 0.22s both;
     }
     .main {
@@ -207,10 +214,14 @@
       overflow: hidden;
       position: relative;
       z-index: 2;
-      display: flex;
-      justify-content: flex-end;
+      display: block;
       width: 100%;
       min-height: 0;
+    }
+    .list-clip {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
     }
     .list {
       width: min(78%, 52rem);
@@ -220,6 +231,7 @@
       padding: 1rem 1.25rem 2rem 4%;
       max-height: 100%;
       overflow: hidden;
+      position: relative;
     }
     .list.scrollable {
       animation: slowScroll var(--scroll-duration, 60s) linear infinite alternate;
@@ -345,7 +357,6 @@
         clip-path: polygon(0 38%, 100% 38%, 100% 100%, 0 100%);
       }
       .sidebar-stack { height: auto; }
-      .slide-host { min-height: 160px; max-height: 220px; }
       .list { width: 100%; margin-inline-end: 0; padding-inline: 1rem; }
     }
   </style>
@@ -359,15 +370,18 @@
           <header class="ribbon">לוח יומי בפסגה</header>
         </div>
         <div class="list-wrap">
-          <div class="list" id="list"></div>
+          <div class="list-clip">
+            <div class="list" id="list"></div>
+          </div>
         </div>
       </main>
       <aside class="sidebar">
+        <div class="sidebar-media" id="sidebarMedia" aria-hidden="true"></div>
+        <div class="sidebar-veil" aria-hidden="true"></div>
         <div class="sidebar-stack">
           <div class="logo-wrap" id="logoBox">
             <img src="https://ma-pisga.schooly.co.il/wp-content/uploads/2025/05/Layer-46.png" alt="פסגה מעלה אדומים" width="280" height="120" loading="eager" decoding="async">
           </div>
-          <div class="slide-host" id="slideBox" aria-live="polite"></div>
           <div class="datetime-stack">
             <div class="clock" id="clock">--:--</div>
             <div class="date-line" id="hebDate">...</div>
@@ -446,7 +460,10 @@
         clearInterval(slideTimer);
         slideTimer = null;
       }
-      var box = document.getElementById('slideBox');
+      var media = document.getElementById('sidebarMedia');
+      var sidebar = document.querySelector('.sidebar');
+      if (media) media.innerHTML = '';
+      if (sidebar) sidebar.classList.remove('has-slides');
       var urlsFromSheet = p && p.slideshowUrls && p.slideshowUrls.length ? p.slideshowUrls : [];
       if (urlsFromSheet.length) {
         startSlideshowWithUrls_(urlsFromSheet.filter(function (u) {
@@ -456,8 +473,7 @@
       }
       var fileIds = p && p.slideshowFileIds ? p.slideshowFileIds : [];
       if (!fileIds || !fileIds.length) {
-        box.innerHTML = '';
-        box.classList.remove('has-slides');
+        if (media) media.innerHTML = '';
         return;
       }
       if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -497,15 +513,17 @@
         clearInterval(slideTimer);
         slideTimer = null;
       }
-      var box = document.getElementById('slideBox');
+      var media = document.getElementById('sidebarMedia');
+      var sidebar = document.querySelector('.sidebar');
+      if (!media) return;
       if (!urls || !urls.length) {
-        box.innerHTML = '';
-        box.classList.remove('has-slides');
+        media.innerHTML = '';
+        if (sidebar) sidebar.classList.remove('has-slides');
         return;
       }
-      box.classList.add('has-slides');
-      box.innerHTML = '<img class="slide-single visible" alt="" decoding="async">';
-      var img = box.querySelector('img');
+      if (sidebar) sidebar.classList.add('has-slides');
+      media.innerHTML = '<img class="slide-bg visible" alt="" decoding="async">';
+      var img = media.querySelector('img');
       var idx = 0;
       function driveFileIdFromUrl_(u) {
         var s = String(u || '');
@@ -602,10 +620,11 @@
     }
 
     function adjustScrollIfNeeded(listEl) {
-      var wrap = listEl.parentElement;
+      var clip = listEl.parentElement;
+      if (!clip || !clip.classList.contains('list-clip')) return;
       requestAnimationFrame(function () {
         var cards = listEl.querySelectorAll('.event-card').length;
-        var overflow = listEl.scrollHeight - wrap.clientHeight;
+        var overflow = listEl.scrollHeight - clip.clientHeight;
         var needScroll = cards >= 5 || overflow > 40;
         listEl.classList.remove('scrollable');
         listEl.style.removeProperty('--scroll-duration');

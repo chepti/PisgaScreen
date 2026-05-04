@@ -290,10 +290,20 @@ function getHebrewDateLinesForJerusalemToday_() {
     if (res.getResponseCode() !== 200) return empty;
     var j = JSON.parse(res.getContentText());
     var heb = '';
-    if (j.hebrew) {
-      heb = stripHebrewNiqqud_(String(j.hebrew).trim()).replace(/\s+/g, ' ');
-    } else if (j.heDateParts && j.heDateParts.d != null && j.heDateParts.m && j.heDateParts.y != null) {
-      var monthPart = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
+    if (j.hd != null && j.hy != null) {
+      var hdN = parseInt(j.hd, 10);
+      var hyN = parseInt(j.hy, 10);
+      var monthPart = '';
+      if (j.heDateParts && j.heDateParts.m) {
+        monthPart = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
+      }
+      if (!monthPart) monthPart = stripHebrewNiqqud_(String(j.hm || '').trim());
+      if (!isNaN(hdN) && !isNaN(hyN)) {
+        heb = hebrewDayLetters_(hdN) + ' ' + monthPart + ' ' + hebrewYearLettersHy_(hyN);
+      }
+    }
+    if (!heb && j.heDateParts && j.heDateParts.d != null && j.heDateParts.m && j.heDateParts.y != null) {
+      var monthPart2 = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
       var dRaw = j.heDateParts.d;
       var yRaw = j.heDateParts.y;
       var dayPart = '';
@@ -308,10 +318,10 @@ function getHebrewDateLinesForJerusalemToday_() {
       } else {
         yearPart = stripHebrewNiqqud_(String(yRaw).trim());
       }
-      heb = dayPart + ' ' + monthPart + ' ' + yearPart;
-    } else if (j.hd != null && j.hy != null) {
-      var hm2 = stripHebrewNiqqud_(String(j.hm || '').trim());
-      heb = hebrewDayLetters_(parseInt(j.hd, 10)) + ' ' + hm2 + ' ' + hebrewYearLettersHy_(parseInt(j.hy, 10));
+      heb = dayPart + ' ' + monthPart2 + ' ' + yearPart;
+    }
+    if (!heb && j.hebrew) {
+      heb = stripHebrewNiqqud_(String(j.hebrew).trim()).replace(/\s+/g, ' ');
     }
     if (!heb) heb = '';
     var greg = gregorianDateHebrewLabel_(gy, gm, gd);
