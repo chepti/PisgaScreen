@@ -73,8 +73,9 @@ function ensureSheetSyncedForJerusalemToday_() {
     return ta.getTime() - tb.getTime();
   });
   var last = sh.getLastRow();
-  if (last > 1) sh.getRange(2, 1, last, 7).clearContent();
-  if (rows.length) sh.getRange(2, 1, 1 + rows.length, 7).setValues(rows);
+  /* getRange(row, col, numRows, numCols) — השלישי הוא מספר שורות, לא שורה אחרונה */
+  if (last > 1) sh.getRange(2, 1, last - 1, 7).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, 7).setValues(rows);
 
   props.setProperty('SHEET_LAST_DAY', dayKey);
   return true;
@@ -90,7 +91,7 @@ function readScheduleRowsFromSheet_() {
   var dayKey = todayKeyJerusalem_();
   var last = sh.getLastRow();
   if (last < 2) return [];
-  var data = sh.getRange(2, 1, last, 7).getValues();
+  var data = sh.getRange(2, 1, last - 1, 7).getValues();
   var rows = [];
   for (var i = 0; i < data.length; i++) {
     var row = data[i];
