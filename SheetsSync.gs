@@ -1,6 +1,8 @@
 /**
- * סנכרון יומן → גיליון (יום אחד לכל פעם שמתחלף תאריך בירושלים)
- * מזהה עמודות לפי שורת כותרות. יוצר גיליון "לוח" אם חסר.
+ * גיליון "לוח" ↔ יומן
+ * מיזוג: אירועים חדשים נוספים; לשורות קיימות (לפי eventId) מתעדכנות רק שעות start/end מהיומן.
+ * עריכות ידניות בכותרת/מנחה/חדר נשמרות. אין מחיקה אוטומטית של שורות שהיומן כבר לא מכיל.
+ * תדירות: בערך כל 90 שניות (מניעת כתיבה לגיליון בכל רענון דף).
  */
 
 var SHEET_TAB = 'לוח';
@@ -68,66 +70,67 @@ function parseDayKeyToStart_(dayKey) {
   return new Date(y, m, d, 0, 0, 0, 0);
 }
 
+var SHEET_MERGE_INTERVAL_MS = 90 * 1000;
+
 /**
- * אם היום בירושלים אינו עוד מסומן — ממלא את הגיליון מאירועי היומן
- * @return {boolean} בוצע סנכרון
+ * מיזוג אירועי היום מהיומן לגיליון (מוגבל בזמן בין ריצות).
+ * @return {boolean} בוצע מיזוג (לא דילוג בגלל throttle)
  */
-function ensureSheetSyncedForJerusalemToday_() {
+function ensureSheetMergedForJerusalemToday_() {
   var sh = getOrCreateScheduleSheet_();
   if (!sh) return false;
   var props = PropertiesService.getScriptProperties();
-  var dayKey = todayKeyJerusalem_();
-  if (props.getProperty('SHEET_LAST_DAY') === dayKey) {
-    var fromCal = fetchTodayRowsFromCalendar_();
-    if (readScheduleRowsFromSheet_().length === 0 && fromCal.length > 0) {
-      props.deleteProperty('SHEET_LAST_DAY');
-    } else {
-      return false;
-    }
-  }
+  var now = Date.now();
+  var last = parseInt(props.getProperty('SHEET_LAST_MERGE_MS') || '0', 10);
+  if (now - last < SHEET_MERGE_INTERVAL_MS) return false;
 
+  var dayKey = todayKeyJerusalem_();
   var calId = getCalendarId_();
   var cal = CalendarApp.getCalendarById(calId);
   if (!cal) {
-    props.setProperty('SHEET_LAST_DAY', dayKey);
-    return true;
+    props.setProperty('SHEET_LAST_MERGE_MS', String(now));
+    return false;
   }
+
   var start = parseDayKeyToStart_(dayKey);
   var end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   var events = cal.getEvents(start, end);
-  var rows = [];
+
+  var lastRow = sh.getLastRow();
+  /** @type {Object<string, number>} eventId → מספר שורה בגיליון */
+  var rowByEventId = {};
+  if (lastRow >= 2) {
+    var data = sh.getRange(2, 1, lastRow, 7).getValues();
+    for (var r = 0; r < data.length; r++) {
+      var row = data[r];
+      var eid = String(row[0] || '').trim();
+      if (!eid || cellToDayKey_(row[1]) !== dayKey) continue;
+      rowByEventId[eid] = r + 2;
+    }
+  }
+
   for (var i = 0; i < events.length; i++) {
     var ev = events[i];
     var raw = String(ev.getTitle() || '').trim();
     if (shouldHideEventTitle_(raw)) continue;
+    var id = String(ev.getId());
     var parsed = parseCalendarEvent_(ev);
-    rows.push([
-      String(ev.getId()),
-      dayKey,
-      Utilities.formatDate(ev.getStartTime(), 'Asia/Jerusalem', 'HH:mm'),
-      Utilities.formatDate(ev.getEndTime(), 'Asia/Jerusalem', 'HH:mm'),
-      parsed.title,
-      parsed.facilitator,
-      parsed.room
-    ]);
+    var sHH = Utilities.formatDate(ev.getStartTime(), 'Asia/Jerusalem', 'HH:mm');
+    var eHH = Utilities.formatDate(ev.getEndTime(), 'Asia/Jerusalem', 'HH:mm');
+    if (rowByEventId[id]) {
+      var si = rowByEventId[id];
+      sh.getRange(si, 3, si, 4).setValues([[sHH, eHH]]);
+    } else {
+      sh.appendRow([id, dayKey, sHH, eHH, parsed.title, parsed.facilitator, parsed.room]);
+    }
   }
-  rows.sort(function (a, b) {
-    var ta = parseSheetTime_(dayKey, a[2]);
-    var tb = parseSheetTime_(dayKey, b[2]);
-    if (!ta || !tb) return 0;
-    return ta.getTime() - tb.getTime();
-  });
-  var last = sh.getLastRow();
-  /* getRange(row, col, numRows, numCols) — השלישי הוא מספר שורות, לא שורה אחרונה */
-  if (last > 1) sh.getRange(2, 1, last - 1, 7).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, 7).setValues(rows);
 
-  props.setProperty('SHEET_LAST_DAY', dayKey);
+  props.setProperty('SHEET_LAST_MERGE_MS', String(now));
   return true;
 }
 
 /**
- * קריאת שורות להיום — ניתן לעריכה ידנית בגיליון (עד יום המחרת בחצות, הסנכרון מאוחר)
+ * קריאת שורות להיום — ניתן לעריכה ידנית בגיליון
  * @return {ScheduleRow[]}
  */
 function readScheduleRowsFromSheet_() {
@@ -136,7 +139,7 @@ function readScheduleRowsFromSheet_() {
   var dayKey = todayKeyJerusalem_();
   var last = sh.getLastRow();
   if (last < 2) return [];
-  var data = sh.getRange(2, 1, last - 1, 7).getValues();
+  var data = sh.getRange(2, 1, last, 7).getValues();
   var rows = [];
   for (var i = 0; i < data.length; i++) {
     var row = data[i];
@@ -173,9 +176,9 @@ function parseSheetTime_(dayKey, hm) {
 }
 
 /**
- * מאולץ סנכרון מחדש מהיומן (תפריט / טריגר) — משכתב את היום
+ * מאולץ מיזוג מהיומן (מתעלם ממגבלת ה־90 שנ׳)
  */
 function forceResyncTodayFromCalendar() {
-  PropertiesService.getScriptProperties().deleteProperty('SHEET_LAST_DAY');
-  ensureSheetSyncedForJerusalemToday_();
+  PropertiesService.getScriptProperties().deleteProperty('SHEET_LAST_MERGE_MS');
+  ensureSheetMergedForJerusalemToday_();
 }

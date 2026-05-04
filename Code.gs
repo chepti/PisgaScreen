@@ -12,13 +12,14 @@
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
  * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
- *   עד 10 קבצים; הטעינה בדפדפן דרך google.script.run (כבעל היישומון) — לא דורש "כל מי שיש לו קישור" ב-Drive.
+ *   עד 10 קבצים; טעינה בדפדפן — קריאה לשרת לכל תמונה (google.script.run), עד ~1.5MB כ־data URL.
  *   קבצים גדולים מ־~350KB נשלחים כקישור thumbnail (דורש שיתוף ציבורי לצפייה). כולל תת־תיקיות (עומק 2).
  *
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
- * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
+ * מיזוג מהיומן (בערך כל 90 שנ׳): מתווספים אירועים חדשים; לשורות קיימות לפי eventId מתעדכנות רק שעות start/end — כותרת/מנחה/חדר מהגיליון נשמרים.
+ * אם הגיליון ריק/שגיאה — נפילה לתצוגה מהיומן.
  *
- * תאריך: hebcal — עברי באותיות (heDateParts) | לועזי בעברית (למשל י״ז אייר תשפ״ו | 4 במאי 2026)
+ * תאריך: hebcal + גימטריה ליום ולשנה (למשל י״ז באייר ה׳תשפ״ו | 4 במאי 2026)
  *
  * הסתרת אירועים: כותרת שמתחילה במקף (-, –, —, ־) לא תוצג
  */
@@ -67,7 +68,7 @@ function getTodaySchedulePayload() {
 
   if (hasSheet) {
     try {
-      ensureSheetSyncedForJerusalemToday_();
+      ensureSheetMergedForJerusalemToday_();
       rows = readScheduleRowsFromSheet_();
       if (rows.length === 0) {
         rows = fetchTodayRowsFromCalendar_();
@@ -198,8 +199,80 @@ function stripHebrewNiqqud_(s) {
   return String(s || '').replace(/[\u0591-\u05C7]/g, '');
 }
 
+/** גרשיים לפני אות אחרונה (חוץ מטו/טז) */
+function addHebrewGershayim_(s) {
+  s = String(s || '');
+  if (s.length < 2) return s;
+  if (s === 'טו' || s === 'טז') return s;
+  return s.slice(0, -1) + '\u05F4' + s.slice(-1);
+}
+
+/** 1–99 ליום בחודש (כולל טו/טז) */
+function hebrewLetters1to99_(n) {
+  n = Math.floor(n);
+  if (n <= 0) return '';
+  if (n === 15) return 'טו';
+  if (n === 16) return 'טז';
+  var tens = Math.floor(n / 10);
+  var ones = n % 10;
+  var T = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+  var O = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+  var lo = '';
+  if (tens > 0) lo += T[tens];
+  if (ones > 0) lo += O[ones];
+  return lo;
+}
+
+/** 1–999 (לשנה בלי אלפים) */
+function hebrewLetters1to999_(n) {
+  n = Math.floor(n);
+  if (n <= 0) return '';
+  var s = '';
+  while (n >= 400) {
+    s += 'ת';
+    n -= 400;
+  }
+  while (n >= 300) {
+    s += 'ש';
+    n -= 300;
+  }
+  while (n >= 200) {
+    s += 'ר';
+    n -= 200;
+  }
+  while (n >= 100) {
+    s += 'ק';
+    n -= 100;
+  }
+  if (n === 0) return addHebrewGershayim_(s);
+  s += hebrewLetters1to99_(n);
+  return addHebrewGershayim_(s);
+}
+
+/** שנה עברית מלאה, למשל 5786 → ה׳תשפ״ו */
+function hebrewYearLettersHy_(hy) {
+  hy = Math.floor(hy);
+  if (hy < 1000) return String(hy);
+  var thousands = Math.floor(hy / 1000);
+  var rem = hy % 1000;
+  var pref = '';
+  if (thousands === 5) pref = 'ה\u05F3';
+  else if (thousands === 6) pref = 'ו\u05F3';
+  else if (thousands === 7) pref = 'ז\u05F3';
+  else if (thousands === 8) pref = 'ח\u05F3';
+  else pref = hebrewLetters1to999_(thousands) + '\u05F3';
+  return pref + hebrewLetters1to999_(rem);
+}
+
+/** יום 1–30 בגימטריה */
+function hebrewDayLetters_(d) {
+  d = Math.floor(d);
+  if (d < 1 || d > 30) return String(d);
+  return addHebrewGershayim_(hebrewLetters1to99_(d));
+}
+
 /**
- * שורת תאריך מ-hebcal: אותיות עבריות (heDateParts) | לועזי בעברית
+ * שורת תאריך מ-hebcal: יום ושנה בגימטריה, חודש כפי שה־API מחזיר | לועזי בעברית
  * @return {{line1:string,line2:string}}
  */
 function getHebrewDateLinesForJerusalemToday_() {
@@ -223,7 +296,14 @@ function getHebrewDateLinesForJerusalemToday_() {
     var j = JSON.parse(res.getContentText());
     var heb = '';
     if (j.heDateParts && j.heDateParts.d && j.heDateParts.m && j.heDateParts.y) {
-      heb = String(j.heDateParts.d) + ' ' + String(j.heDateParts.m) + ' ' + String(j.heDateParts.y);
+      var monthPart = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
+      var dRaw = String(j.heDateParts.d).trim();
+      var yRaw = String(j.heDateParts.y).trim();
+      var dNum = parseInt(dRaw.replace(/[^\d]/g, ''), 10);
+      var yNum = parseInt(yRaw.replace(/[^\d]/g, ''), 10);
+      var dayPart = /^\d+$/.test(dRaw) && !isNaN(dNum) ? hebrewDayLetters_(dNum) : stripHebrewNiqqud_(dRaw);
+      var yearPart = /^\d+$/.test(yRaw) && !isNaN(yNum) ? hebrewYearLettersHy_(yNum) : stripHebrewNiqqud_(yRaw);
+      heb = dayPart + ' ' + monthPart + ' ' + yearPart;
     } else {
       heb = stripHebrewNiqqud_(String(j.hebrew || '').trim());
     }
@@ -286,35 +366,27 @@ function getDriveSlideshowFileIds_() {
 }
 
 /**
- * נקרא מהדפדפן (google.script.run) — קורא את הבלוב כבעל היישומון.
- * קטנים: data URL; גדולים: קישור thumbnail (דורש שיתוף ציבורי).
- * @param {string[]} fileIds
- * @return {string[]}
+ * נקרא מהדפדפן (google.script.run) — תמונה אחת בכל קריאה (מעקף מגבלות על תשובה גדולה).
+ * עד ~1.5MB כ־data URL; מעל — thumbnail (דורש שיתוף ציבורי).
+ * @param {string} fileId
+ * @return {string}
  */
-function getSlideshowImageDataUrls(fileIds) {
-  if (!fileIds || !fileIds.length) return [];
-  var MAX_FILES = 10;
-  var MAX_RAW_BYTES = 350000;
-  var out = [];
-  var n = Math.min(fileIds.length, MAX_FILES);
-  for (var i = 0; i < n; i++) {
-    try {
-      var file = DriveApp.getFileById(String(fileIds[i]));
-      var blob = file.getBlob();
-      var bytes = blob.getBytes();
-      var len = bytes.length;
-      var mt = String(blob.getContentType() || 'image/jpeg').toLowerCase();
-      if (mt.indexOf('image/') !== 0) mt = 'image/jpeg';
-      if (len <= MAX_RAW_BYTES) {
-        out.push('data:' + mt + ';base64,' + Utilities.base64Encode(bytes));
-      } else {
-        out.push('https://drive.google.com/thumbnail?id=' + encodeURIComponent(file.getId()) + '&sz=w1920');
-      }
-    } catch (e) {
-      out.push('');
+function getSlideshowImageDataUrlSingle(fileId) {
+  var MAX_RAW_BYTES = 1500000;
+  try {
+    var file = DriveApp.getFileById(String(fileId));
+    var blob = file.getBlob();
+    var bytes = blob.getBytes();
+    var len = bytes.length;
+    var mt = String(blob.getContentType() || 'image/jpeg').toLowerCase();
+    if (mt.indexOf('image/') !== 0) mt = 'image/jpeg';
+    if (len <= MAX_RAW_BYTES) {
+      return 'data:' + mt + ';base64,' + Utilities.base64Encode(bytes);
     }
+    return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(file.getId()) + '&sz=w1920';
+  } catch (e) {
+    return '';
   }
-  return out;
 }
 
 /**

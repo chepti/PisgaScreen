@@ -437,16 +437,30 @@
       }
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         var gen = ++slideLoadGen;
-        google.script.run
-          .withSuccessHandler(function (dataUrls) {
-            if (gen !== slideLoadGen) return;
-            startSlideshowWithUrls_(Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : []);
-          })
-          .withFailureHandler(function () {
-            if (gen !== slideLoadGen) return;
-            startSlideshowWithUrls_([]);
-          })
-          .getSlideshowImageDataUrls(fileIds);
+        var urls = [];
+        var i = 0;
+        function stepLoadSlide() {
+          if (gen !== slideLoadGen) return;
+          if (i >= fileIds.length) {
+            startSlideshowWithUrls_(urls.filter(Boolean));
+            return;
+          }
+          var fid = fileIds[i];
+          google.script.run
+            .withSuccessHandler(function (u) {
+              if (gen !== slideLoadGen) return;
+              if (u) urls.push(u);
+              i++;
+              stepLoadSlide();
+            })
+            .withFailureHandler(function () {
+              if (gen !== slideLoadGen) return;
+              i++;
+              stepLoadSlide();
+            })
+            .getSlideshowImageDataUrlSingle(fid);
+        }
+        stepLoadSlide();
         return;
       }
       startSlideshowWithUrls_([]);
