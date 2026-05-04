@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <style>
+    :root {
+      --teal: #0097a7;
+      --yellow: #fbc02d;
+      --orange: #f57c00;
+      --blue: #03a9f4;
+      --bg-dark: #1e1e1e;
+      --text-white: #f5f5f5;
+      --muted: #9e9e9e;
+      --sidebar-w: 38%;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Rubik", "Heebo", "Assistant", sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-white);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .board {
+      display: flex;
+      flex-direction: row-reverse;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: 280px;
+      background: linear-gradient(160deg, rgba(0, 151, 167, 0.92), rgba(0, 80, 90, 0.95)),
+        url("https://www.transparenttextures.com/patterns/cubes.png");
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      box-shadow: -6px 0 24px rgba(0,0,0,0.35);
+    }
+    .logo-placeholder {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.95);
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      line-height: 1.3;
+      margin-bottom: 1.5rem;
+      border: 3px solid var(--yellow);
+      animation: floatIn 1.2s ease-out both;
+    }
+    .clock {
+      font-size: clamp(3rem, 8vw, 5rem);
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 0.05em;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.25);
+      animation: floatIn 1s ease-out 0.15s both;
+    }
+    .date-line {
+      margin-top: 0.75rem;
+      font-size: 1.15rem;
+      color: var(--yellow);
+      animation: floatIn 1s ease-out 0.3s both;
+    }
+    .date-sub {
+      margin-top: 0.35rem;
+      font-size: 1rem;
+      color: var(--text-white);
+      opacity: 0.95;
+      animation: floatIn 1s ease-out 0.45s both;
+    }
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      position: relative;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 151, 167, 0.08), transparent 40%),
+        var(--bg-dark);
+    }
+    .main::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.06;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Ctext x='10' y='40' font-size='28' fill='%23fff'%3E✎%3C/text%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+    .ribbon {
+      background: var(--teal);
+      color: #fff;
+      padding: 1rem 1.75rem;
+      font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+      z-index: 1;
+      animation: slideRibbon 0.8s ease-out both;
+    }
+    .list-wrap {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+    }
+    .list {
+      padding: 1.25rem 1.5rem 2rem;
+      max-height: 100%;
+      overflow: hidden;
+    }
+    .list.scrollable {
+      animation: slowScroll var(--scroll-duration, 60s) linear infinite alternate;
+    }
+    @keyframes slowScroll {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(var(--scroll-shift, 0)); }
+    }
+    .event-card {
+      background: rgba(255,255,255,0.04);
+      border-right: 4px solid var(--teal);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      display: grid;
+      grid-template-columns: minmax(100px, 22%) 1fr;
+      gap: 0.75rem 1rem;
+      align-items: start;
+      opacity: 0;
+      animation: cardIn 0.65s ease forwards;
+      transition: background 0.35s ease, transform 0.35s ease;
+    }
+    .event-card:hover {
+      background: rgba(255,255,255,0.07);
+      transform: translateX(-4px);
+    }
+    .room {
+      color: var(--yellow);
+      font-weight: 700;
+      font-size: clamp(1rem, 1.8vw, 1.2rem);
+      grid-row: 1 / span 3;
+    }
+    .title {
+      font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+      color: var(--text-white);
+    }
+    .facilitator {
+      color: var(--orange);
+      font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+    }
+    .times {
+      color: var(--blue);
+      font-size: clamp(0.9rem, 1.4vw, 1rem);
+    }
+    .empty, .error-msg {
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 1.1rem;
+      animation: fadeIn 0.8s ease both;
+    }
+    .error-msg { color: #ffcdd2; }
+    .hint {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes floatIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideRibbon {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @media (max-width: 900px) {
+      .board { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        min-width: 0;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        padding: 1rem;
+      }
+      .logo-placeholder { margin-bottom: 0; width: 80px; height: 80px; font-size: 0.65rem; }
+      .event-card { grid-template-columns: 1fr; }
+      .room { grid-row: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <aside class="sidebar">
+      <div class="logo-placeholder" id="logoBox">פסגה<br>מעלה אדומים</div>
+      <div>
+        <div class="clock" id="clock">--:--</div>
+        <div class="date-line" id="hebDate">...</div>
+        <div class="date-sub" id="gregDate">...</div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="ribbon">לוז יומי בפסגה</header>
+      <div class="list-wrap">
+        <div class="list" id="list"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    var REFRESH_MS = 3 * 60 * 1000;
+    var initialPayload = <?!= initialPayload ?>;
+
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+    function tickClock() {
+      var d = new Date();
+      var h = d.getHours();
+      var m = d.getMinutes();
+      var ampm = h >= 12 ? 'PM' : 'AM';
+      var h12 = h % 12;
+      if (h12 === 0) h12 = 12;
+      document.getElementById('clock').textContent = h12 + ':' + pad(m) + ' ' + ampm;
+
+      try {
+        document.getElementById('hebDate').textContent = d.toLocaleDateString('he-IL', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long'
+        });
+        document.getElementById('gregDate').textContent = d.toLocaleDateString('he-IL', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+      } catch (e) {
+        document.getElementById('hebDate').textContent =
+          d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+        document.getElementById('gregDate').textContent = '';
+      }
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderRows(payload) {
+      var list = document.getElementById('list');
+      list.className = 'list';
+      list.style.removeProperty('--scroll-duration');
+      list.style.removeProperty('--scroll-shift');
+
+      if (!payload || !payload.ok) {
+        list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
+          '<p class="hint">הגדירו בפרויקט Script Properties מפתח CALENDAR_ID למזהה היומן, ופרסמו מחדש את היישומון.</p></div>';
+        return;
+      }
+
+      var rows = payload.rows || [];
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">מומלץ לכתוב אירועים בפורמט: כותרת | מנחה | חדר<br>או: מיקום = חדר, שורה ראשונה בתיאור = מנחה.</p></div>';
+        adjustScrollIfNeeded(list);
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var delay = Math.min(0.35 + i * 0.08, 1.2);
+        html += '<article class="event-card" style="animation-delay:' + delay + 's">';
+        html += '<div class="room">' + escapeHtml(r.room || '—') + '</div>';
+        html += '<div class="title">' + escapeHtml(r.title || '') + '</div>';
+        html += '<div class="facilitator">' + escapeHtml(r.facilitator || '') + '</div>';
+        html += '<div class="times">' + escapeHtml(r.startLabel) + ' – ' + escapeHtml(r.endLabel) + '</div>';
+        html += '</article>';
+      }
+      list.innerHTML = html;
+      adjustScrollIfNeeded(list);
+    }
+
+    function adjustScrollIfNeeded(listEl) {
+      var wrap = listEl.parentElement;
+      requestAnimationFrame(function () {
+        var overflow = listEl.scrollHeight - wrap.clientHeight;
+        if (overflow > 40) {
+          listEl.classList.add('scrollable');
+          var dur = Math.max(45, Math.min(120, overflow / 8));
+          listEl.style.setProperty('--scroll-duration', dur + 's');
+          listEl.style.setProperty('--scroll-shift', '-' + overflow + 'px');
+        }
+      });
+    }
+
+    function refreshFromServer() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(renderRows)
+        .withFailureHandler(function (e) {
+          renderRows({ ok: false, error: String(e && e.message ? e.message : e) });
+        })
+        .getTodaySchedulePayload();
+    }
+
+    tickClock();
+    setInterval(tickClock, 1000);
+    renderRows(initialPayload);
+    setInterval(refreshFromServer, REFRESH_MS);
+  </script>
+</body>
+</html>
