@@ -14,7 +14,8 @@
  * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (פתחו את התיקייה בדפדפן, בכתובת:
  *   https://drive.google.com/drive/folders/YYYYYYYY → ה-YYYYYYYY הוא DRIVE_FOLDER_ID)
  *
- * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצר/משתמש גיליון "לוח" לעריכה.
+ * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
+ * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
  *
  * תאריך עברי: המרה דרך hebcal JSON (תואם לשימוש ב-pyluach/hebcal כמקור לוח עברי)
  *
@@ -67,9 +68,23 @@ function getTodaySchedulePayload() {
     try {
       ensureSheetSyncedForJerusalemToday_();
       rows = readScheduleRowsFromSheet_();
+      if (rows.length === 0) {
+        rows = fetchTodayRowsFromCalendar_();
+      }
     } catch (e) {
-      ok = false;
-      errMsg = String(e && e.message ? e.message : e);
+      try {
+        rows = fetchTodayRowsFromCalendar_();
+        if (rows.length > 0) {
+          ok = true;
+          errMsg = '';
+        } else {
+          ok = false;
+          errMsg = String(e && e.message ? e.message : e);
+        }
+      } catch (e2) {
+        ok = false;
+        errMsg = String(e && e.message ? e.message : e);
+      }
     }
   } else {
     var cal = CalendarApp.getCalendarById(getCalendarId_());

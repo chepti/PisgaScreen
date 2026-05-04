@@ -390,7 +390,7 @@
 
       var rows = payload.rows || [];
       if (!rows.length) {
-        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">עריכה בגיליון: עמודות start/end בפורמט HH:mm. אירוע ביומן שמתחיל ב־- מוסתר מהתצוגה.</p></div>';
+        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": עמודות start/end כטקסט HH:mm או כשעה/תאריך של Google. אירוע ביומן שמתחיל ב־- מוסתר. אם הגיליון ריק — מוצג גיבוי מהיומן.</p></div>';
         adjustScrollIfNeeded(list);
         return;
       }

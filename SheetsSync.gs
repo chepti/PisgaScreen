@@ -5,13 +5,51 @@
 
 var SHEET_TAB = 'לוח';
 
+/** שורה 1 חייבת להיות כותרות — אם חסר/שגוי, נכתבות כותרות סטנדרטיות */
+function ensureScheduleHeaders_(sh) {
+  var top = sh.getRange(1, 1, 1, 7).getValues()[0];
+  var first = String(top[0] || '')
+    .trim()
+    .toLowerCase();
+  if (first !== 'eventid') {
+    sh.getRange(1, 1, 1, 7).setValues([['eventId', 'date', 'start', 'end', 'title', 'facilitator', 'room']]);
+    sh.setFrozenRows(1);
+  }
+}
+
+/** תא תאריך בגיליון → yyyy-MM-dd בירושלים */
+function cellToDayKey_(cell) {
+  if (cell instanceof Date) {
+    return Utilities.formatDate(cell, 'Asia/Jerusalem', 'yyyy-MM-dd');
+  }
+  return String(cell || '').trim();
+}
+
+/** תא שעה בגיליון → מחרוזת HH:mm בירושלים (ל-parseSheetTime_) */
+function cellToHHmm_(cell) {
+  if (cell instanceof Date) {
+    return Utilities.formatDate(cell, 'Asia/Jerusalem', 'HH:mm');
+  }
+  var s = String(cell || '').trim();
+  var m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (m) {
+    var hh = parseInt(m[1], 10);
+    var mm = m[2];
+    return (hh < 10 ? '0' : '') + hh + ':' + mm;
+  }
+  return s;
+}
+
 /** @return {GoogleAppsScript.Spreadsheet.Sheet|null} */
 function getOrCreateScheduleSheet_() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id || !String(id).trim()) return null;
   var ss = SpreadsheetApp.openById(String(id).trim());
   var sh = ss.getSheetByName(SHEET_TAB);
-  if (sh) return sh;
+  if (sh) {
+    ensureScheduleHeaders_(sh);
+    return sh;
+  }
   sh = ss.insertSheet(SHEET_TAB);
   sh.appendRow(['eventId', 'date', 'start', 'end', 'title', 'facilitator', 'room']);
   sh.setFrozenRows(1);
@@ -39,7 +77,14 @@ function ensureSheetSyncedForJerusalemToday_() {
   if (!sh) return false;
   var props = PropertiesService.getScriptProperties();
   var dayKey = todayKeyJerusalem_();
-  if (props.getProperty('SHEET_LAST_DAY') === dayKey) return false;
+  if (props.getProperty('SHEET_LAST_DAY') === dayKey) {
+    var fromCal = fetchTodayRowsFromCalendar_();
+    if (readScheduleRowsFromSheet_().length === 0 && fromCal.length > 0) {
+      props.deleteProperty('SHEET_LAST_DAY');
+    } else {
+      return false;
+    }
+  }
 
   var calId = getCalendarId_();
   var cal = CalendarApp.getCalendarById(calId);
@@ -95,11 +140,11 @@ function readScheduleRowsFromSheet_() {
   var rows = [];
   for (var i = 0; i < data.length; i++) {
     var row = data[i];
-    if (String(row[1]).trim() !== dayKey) continue;
+    if (cellToDayKey_(row[1]) !== dayKey) continue;
     var rawTitle = String(row[4] || '').trim();
     if (shouldHideEventTitle_(rawTitle)) continue;
-    var startT = parseSheetTime_(dayKey, row[2]);
-    var endT = parseSheetTime_(dayKey, row[3]);
+    var startT = parseSheetTime_(dayKey, cellToHHmm_(row[2]));
+    var endT = parseSheetTime_(dayKey, cellToHHmm_(row[3]));
     if (!startT || !endT) continue;
     rows.push({
       title: String(row[4] || ''),
