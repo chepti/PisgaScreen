@@ -420,6 +420,101 @@
 
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
+    /** מסיר ניקוד (תואם לוגיקה ב-Code.gs) */
+    function stripHebrewNiqqud_(s) {
+      return String(s || '').replace(/[\u0591-\u05C7]/g, '');
+    }
+
+    function addHebrewGershayim_(s) {
+      s = String(s || '');
+      if (s.length < 2) return s;
+      if (s === 'טו' || s === 'טז') return s;
+      return s.slice(0, -1) + '\u05F4' + s.slice(-1);
+    }
+
+    function hebrewLetters1to99_(n) {
+      n = Math.floor(n);
+      if (n <= 0) return '';
+      if (n === 15) return 'טו';
+      if (n === 16) return 'טז';
+      var tens = Math.floor(n / 10);
+      var ones = n % 10;
+      var T = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+      var O = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+      var lo = '';
+      if (tens > 0) lo += T[tens];
+      if (ones > 0) lo += O[ones];
+      return lo;
+    }
+
+    function hebrewLetters1to999_(n) {
+      n = Math.floor(n);
+      if (n <= 0) return '';
+      var s = '';
+      while (n >= 400) {
+        s += 'ת';
+        n -= 400;
+      }
+      while (n >= 300) {
+        s += 'ש';
+        n -= 300;
+      }
+      while (n >= 200) {
+        s += 'ר';
+        n -= 200;
+      }
+      while (n >= 100) {
+        s += 'ק';
+        n -= 100;
+      }
+      if (n === 0) return addHebrewGershayim_(s);
+      s += hebrewLetters1to99_(n);
+      return addHebrewGershayim_(s);
+    }
+
+    /** שנה עברית מלאה, למשל 5786 → ה׳תשפ״ו */
+    function hebrewYearLettersHy_(hy) {
+      hy = Math.floor(hy);
+      if (hy < 1000) return String(hy);
+      var thousands = Math.floor(hy / 1000);
+      var rem = hy % 1000;
+      var pref = '';
+      if (thousands === 5) pref = 'ה\u05F3';
+      else if (thousands === 6) pref = 'ו\u05F3';
+      else if (thousands === 7) pref = 'ז\u05F3';
+      else if (thousands === 8) pref = 'ח\u05F3';
+      else pref = hebrewLetters1to999_(thousands) + '\u05F3';
+      return pref + hebrewLetters1to999_(rem);
+    }
+
+    function hebrewDayLetters_(d) {
+      d = Math.floor(d);
+      if (d < 1 || d > 30) return String(d);
+      return addHebrewGershayim_(hebrewLetters1to99_(d));
+    }
+
+    /** יום/חודש/שנה במספרים בלוח העברי (ירושלים) */
+    function parseHebrewCalNumericPartsJerusalem_(date) {
+      var f = new Intl.DateTimeFormat('en-GB', {
+        calendar: 'hebrew',
+        timeZone: 'Asia/Jerusalem',
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric'
+      });
+      var parts = f.formatToParts(date);
+      var y = NaN;
+      var m = NaN;
+      var day = NaN;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === 'year') y = parseInt(parts[i].value, 10);
+        if (parts[i].type === 'month') m = parseInt(parts[i].value, 10);
+        if (parts[i].type === 'day') day = parseInt(parts[i].value, 10);
+      }
+      if (isNaN(y) || isNaN(m) || isNaN(day)) return null;
+      return { y: y, m: m, d: day };
+    }
+
     /** שעון 24 שעות לפי Asia/Jerusalem */
     function tickClock() {
       var d = new Date();
@@ -456,15 +551,33 @@
 
     function fallbackHebrewLine_(d) {
       try {
-        var greg = d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+        var greg = d.toLocaleDateString('he-IL', {
+          timeZone: 'Asia/Jerusalem',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
         var heb = '';
         try {
-          heb = d.toLocaleDateString('he-IL', {
-            calendar: 'hebrew',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric'
-          });
+          var cal = parseHebrewCalNumericPartsJerusalem_(d);
+          if (cal) {
+            var monthLong = new Intl.DateTimeFormat('he-IL', {
+              calendar: 'hebrew',
+              timeZone: 'Asia/Jerusalem',
+              month: 'long'
+            }).format(d);
+            monthLong = stripHebrewNiqqud_(monthLong).replace(/\s+/g, ' ').trim();
+            heb =
+              hebrewDayLetters_(cal.d) + ' ' + monthLong + ' ' + hebrewYearLettersHy_(cal.y);
+          } else {
+            heb = d.toLocaleDateString('he-IL', {
+              calendar: 'hebrew',
+              timeZone: 'Asia/Jerusalem',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric'
+            });
+          }
         } catch (e1) {
           heb = greg;
         }

@@ -194,6 +194,28 @@ function stripHebrewNiqqud_(s) {
   return String(s || '').replace(/[\u0591-\u05C7]/g, '');
 }
 
+/** hebcal מחזיר לעיתים hm באנגלית (Iyyar) כשאין שם עברי בשדה אחר */
+function englishHmToHebrewMonth_(hm) {
+  var map = {
+    Nisan: 'ניסן',
+    Iyyar: 'אייר',
+    Sivan: 'סיון',
+    Tamuz: 'תמוז',
+    Av: 'אב',
+    Elul: 'אלול',
+    Tishrei: 'תשרי',
+    Cheshvan: 'חשון',
+    Kislev: 'כסלו',
+    Tevet: 'טבת',
+    Shvat: 'שבט',
+    Adar: 'אדר',
+    'Adar I': 'אדר א׳',
+    'Adar II': 'אדר ב׳'
+  };
+  var key = String(hm || '').trim();
+  return map[key] || '';
+}
+
 /** גרשיים לפני אות אחרונה (חוץ מטו/טז) */
 function addHebrewGershayim_(s) {
   s = String(s || '');
@@ -298,6 +320,10 @@ function getHebrewDateLinesForJerusalemToday_() {
         monthPart = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
       }
       if (!monthPart) monthPart = stripHebrewNiqqud_(String(j.hm || '').trim());
+      if (monthPart && /^[A-Za-z]/.test(monthPart)) {
+        var mappedM = englishHmToHebrewMonth_(monthPart);
+        if (mappedM) monthPart = mappedM;
+      }
       if (!isNaN(hdN) && !isNaN(hyN)) {
         heb = hebrewDayLetters_(hdN) + ' ' + monthPart + ' ' + hebrewYearLettersHy_(hyN);
       }
