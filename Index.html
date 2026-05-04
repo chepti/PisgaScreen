@@ -244,16 +244,26 @@
       margin-inline-start: 0;
       margin-inline-end: auto;
       padding: 1rem 1.25rem 2rem 4%;
+      height: 100%;
       max-height: 100%;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
       position: relative;
+      scrollbar-color: rgba(0, 151, 167, 0.75) rgba(0, 0, 0, 0.25);
+      scrollbar-width: thin;
     }
-    .list.scrollable {
-      animation: slowScroll var(--scroll-duration, 60s) linear infinite alternate;
+    .list::-webkit-scrollbar {
+      width: 10px;
     }
-    @keyframes slowScroll {
-      0% { transform: translateY(0); }
-      100% { transform: translateY(var(--scroll-shift, 0)); }
+    .list::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+    }
+    .list::-webkit-scrollbar-thumb {
+      background: rgba(0, 151, 167, 0.65);
+      border-radius: 8px;
     }
     .event-card {
       position: relative;
@@ -726,9 +736,6 @@
 
       var list = document.getElementById('list');
       list.className = 'list';
-      list.classList.remove('scrollable');
-      list.style.removeProperty('--scroll-duration');
-      list.style.removeProperty('--scroll-shift');
 
       if (!payload || !payload.ok) {
         list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
@@ -739,7 +746,6 @@
       var rows = payload.rows || [];
       if (!rows.length) {
         list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": start/end כ־HH:mm. כותרת שמתחילה ב־- מוסתרת. טאב "תמונות" לקישורי תמונה.</p></div>';
-        adjustScrollIfNeeded(list);
         return;
       }
 
@@ -756,26 +762,6 @@
         html += '</article>';
       }
       list.innerHTML = html;
-      adjustScrollIfNeeded(list);
-    }
-
-    function adjustScrollIfNeeded(listEl) {
-      var clip = listEl.parentElement;
-      if (!clip || !clip.classList.contains('list-clip')) return;
-      requestAnimationFrame(function () {
-        var cards = listEl.querySelectorAll('.event-card').length;
-        var overflow = listEl.scrollHeight - clip.clientHeight;
-        var needScroll = cards >= 5 || overflow > 40;
-        listEl.classList.remove('scrollable');
-        listEl.style.removeProperty('--scroll-duration');
-        listEl.style.removeProperty('--scroll-shift');
-        if (needScroll && overflow > 8) {
-          listEl.classList.add('scrollable');
-          var dur = Math.max(50, Math.min(140, overflow / 6));
-          listEl.style.setProperty('--scroll-duration', dur + 's');
-          listEl.style.setProperty('--scroll-shift', '-' + overflow + 'px');
-        }
-      });
     }
 
     function refreshFromServer() {
