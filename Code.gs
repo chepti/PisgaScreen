@@ -17,7 +17,7 @@
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
  * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
  *
- * תאריך עברי: המרה דרך hebcal JSON (תואם לשימוש ב-pyluach/hebcal כמקור לוח עברי)
+ * תאריך עברי: hebcal (שדה hebrew, למשל י״ז באייר תשפ״ו) — ללא שורת לועזי כפולה
  *
  * הסתרת אירועים: כותרת שמתחילה במקף (-, –, —, ־) לא תוצג
  */
@@ -172,8 +172,8 @@ function formatTimeLabel_(d) {
 }
 
 /**
- * תאריך עברי + לועזי (ירושלים) — API של hebcal
- * @return {{line1:string,line2:string}}
+ * תאריך עברי בלבד (ירושלים) — API של hebcal, שדה hebrew (למשל י״ז באייר תשפ״ו)
+ * @return {{line1:string,line2:string}} line2 ריק — לא מוצג לועזי כפול
  */
 function getHebrewDateLinesForJerusalemToday_() {
   var empty = { line1: '', line2: '' };
@@ -195,25 +195,7 @@ function getHebrewDateLinesForJerusalemToday_() {
     if (res.getResponseCode() !== 200) return empty;
     var j = JSON.parse(res.getContentText());
     var line1 = String(j.hebrew || '').trim();
-    var weekdays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-    var months = [
-      'ינואר',
-      'פברואר',
-      'מרץ',
-      'אפריל',
-      'מאי',
-      'יוני',
-      'יולי',
-      'אוגוסט',
-      'ספטמבר',
-      'אוקטובר',
-      'נובמבר',
-      'דצמבר'
-    ];
-    var jsD = new Date(gy, gm - 1, gd);
-    var line2 =
-      'יום ' + weekdays[jsD.getDay()] + ', ' + gd + ' ב' + months[gm - 1] + ' ' + gy;
-    return { line1: line1, line2: line2 };
+    return { line1: line1, line2: '' };
   } catch (e) {
     return empty;
   }
