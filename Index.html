@@ -366,6 +366,7 @@
     var initialPayload = <?!= initialPayload ?>;
 
     var slideTimer = null;
+    var slideLoadGen = 0;
 
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -400,7 +401,7 @@
       } else {
         hebEl.textContent = fallbackHebrewLine_(new Date());
       }
-      initSlideshow(p && p.slideshowUrls ? p.slideshowUrls : []);
+      initSlideshow(p && p.slideshowFileIds ? p.slideshowFileIds : []);
     }
 
     function fallbackHebrewLine_(d) {
@@ -423,7 +424,36 @@
       }
     }
 
-    function initSlideshow(urls) {
+    function initSlideshow(fileIds) {
+      if (slideTimer) {
+        clearInterval(slideTimer);
+        slideTimer = null;
+      }
+      var box = document.getElementById('slideBox');
+      if (!fileIds || !fileIds.length) {
+        box.innerHTML = '';
+        box.classList.remove('has-slides');
+        return;
+      }
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        var gen = ++slideLoadGen;
+        google.script.run
+          .withSuccessHandler(function (dataUrls) {
+            if (gen !== slideLoadGen) return;
+            startSlideshowWithUrls_(Array.isArray(dataUrls) ? dataUrls.filter(Boolean) : []);
+          })
+          .withFailureHandler(function () {
+            if (gen !== slideLoadGen) return;
+            startSlideshowWithUrls_([]);
+          })
+          .getSlideshowImageDataUrls(fileIds);
+        return;
+      }
+      startSlideshowWithUrls_([]);
+    }
+
+    /** @param {string[]} urls */
+    function startSlideshowWithUrls_(urls) {
       if (slideTimer) {
         clearInterval(slideTimer);
         slideTimer = null;
@@ -435,7 +465,7 @@
         return;
       }
       box.classList.add('has-slides');
-      box.innerHTML = '<img class="slide-single visible" alt="" decoding="async" referrerpolicy="no-referrer">';
+      box.innerHTML = '<img class="slide-single visible" alt="" decoding="async">';
       var img = box.querySelector('img');
       var idx = 0;
       function driveFileIdFromUrl_(u) {
@@ -443,7 +473,7 @@
         var m = s.match(/googleusercontent\.com\/d\/([^\/\?#]+)/);
         if (m) return m[1];
         m = s.match(/[?&]id=([^&]+)/);
-        return m ? m[1] : null;
+        return m ? decodeURIComponent(m[1]) : null;
       }
       img.onerror = function () {
         var cur = String(img.src || '');
@@ -453,11 +483,11 @@
           return;
         }
         if (cur.indexOf('drive.google.com/thumbnail') === -1) {
-          img.src = 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1200';
+          img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200';
           return;
         }
         if (cur.indexOf('uc?export=view') === -1) {
-          img.src = 'https://drive.google.com/uc?export=view&id=' + id;
+          img.src = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(id);
           return;
         }
         img.onerror = null;
@@ -504,7 +534,7 @@
 
       if (!payload || !payload.ok) {
         list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
-          '<p class="hint">הגדירו CALENDAR_ID, ובמידת הצורך SHEET_ID (גיליון בשם "לוח"). תמונות Drive: עד ~550KB נטען כ-data URL; גדולים יותר — קישור צפייה (תיקייה פתוחה). תת־תיקיות נסרקות.</p></div>';
+          '<p class="hint">הגדירו CALENDAR_ID, ובמידת הצורך SHEET_ID (גיליון בשם "לוח"). תמונות Drive: DRIVE_FOLDER_ID; הטעינה דרך השרת (google.script.run). תת־תיקיות נסרקות.</p></div>';
         return;
       }
 

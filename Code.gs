@@ -12,7 +12,8 @@
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
  * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
- *   עד 10 קבצים; קישורי תצוגה קלים (בלי base64 ב־HTML); כולל תת־תיקיות (עומק 2). זיהוי תמונה לפי MIME או סיומת בשם (גם באמצע השם, למשל scaled.jpg-123).
+ *   עד 10 קבצים; הטעינה בדפדפן דרך google.script.run (כבעל היישומון) — לא דורש "כל מי שיש לו קישור" ב-Drive.
+ *   קבצים גדולים מ־~350KB נשלחים כקישור thumbnail (דורש שיתוף ציבורי לצפייה). כולל תת־תיקיות (עומק 2).
  *
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
  * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
@@ -104,7 +105,7 @@ function getTodaySchedulePayload() {
   var meta = {
     serverNow: Date.now(),
     hebrew: getHebrewDateLinesForJerusalemToday_(),
-    slideshowUrls: getDrivePublicImageUrls_()
+    slideshowFileIds: getDriveSlideshowFileIds_()
   };
 
   if (!ok) {
@@ -260,12 +261,10 @@ function collectImagesFromFolderRecursive_(folder, depth, maxDepth, out) {
 }
 
 /**
- * תמונות מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
- * מחזיר קישורים קלים בלבד (בלי base64 ב־payload) — מונע חיתוך תשובה וטעינות כבדות.
- * סדר: lh3 → בדפדפן נסיון גיבוי ל־thumbnail / uc אם נכשל.
+ * מזהי קבצי תמונה מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
  * @return {string[]}
  */
-function getDrivePublicImageUrls_() {
+function getDriveSlideshowFileIds_() {
   var fid = PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID');
   if (!fid || !String(fid).trim()) return [];
   var MAX_FILES = 10;
@@ -278,13 +277,44 @@ function getDrivePublicImageUrls_() {
     });
     var out = [];
     for (var i = 0; i < files.length && out.length < MAX_FILES; i++) {
-      var id = files[i].getId();
-      out.push('https://lh3.googleusercontent.com/d/' + id);
+      out.push(files[i].getId());
     }
     return out;
   } catch (e) {
     return [];
   }
+}
+
+/**
+ * נקרא מהדפדפן (google.script.run) — קורא את הבלוב כבעל היישומון.
+ * קטנים: data URL; גדולים: קישור thumbnail (דורש שיתוף ציבורי).
+ * @param {string[]} fileIds
+ * @return {string[]}
+ */
+function getSlideshowImageDataUrls(fileIds) {
+  if (!fileIds || !fileIds.length) return [];
+  var MAX_FILES = 10;
+  var MAX_RAW_BYTES = 350000;
+  var out = [];
+  var n = Math.min(fileIds.length, MAX_FILES);
+  for (var i = 0; i < n; i++) {
+    try {
+      var file = DriveApp.getFileById(String(fileIds[i]));
+      var blob = file.getBlob();
+      var bytes = blob.getBytes();
+      var len = bytes.length;
+      var mt = String(blob.getContentType() || 'image/jpeg').toLowerCase();
+      if (mt.indexOf('image/') !== 0) mt = 'image/jpeg';
+      if (len <= MAX_RAW_BYTES) {
+        out.push('data:' + mt + ';base64,' + Utilities.base64Encode(bytes));
+      } else {
+        out.push('https://drive.google.com/thumbnail?id=' + encodeURIComponent(file.getId()) + '&sz=w1920');
+      }
+    } catch (e) {
+      out.push('');
+    }
+  }
+  return out;
 }
 
 /**
