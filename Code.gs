@@ -12,12 +12,12 @@
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
  * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
- *   עד 5 קבצים; קטנים מ־~320KB נשלחים כ-data URL (לא חובה "פתוח לכולם"). גדולים יותר — נסיון thumbnail (לרוב דורש שיתוף צפייה בקישור).
+ *   עד 5 קבצים; עד ~550KB כ-data URL; גדולים — קישור uc; כולל תת־תיקיות (עומק 2). זיהוי MIME לפי שם אם Drive מחזיר octet-stream.
  *
  * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
  * סנכרון יומי מהיומן, ואם הגיליון ריק/שגוי או שגיאה — נפילה אוטומטית לתצוגה מהיומן.
  *
- * תאריך עברי: hebcal (שדה hebrew, למשל י״ז באייר תשפ״ו) — ללא שורת לועזי כפולה
+ * תאריך: hebcal — עברי באותיות (heDateParts) | לועזי בעברית (למשל י״ז אייר תשפ״ו | 4 במאי 2026)
  *
  * הסתרת אירועים: כותרת שמתחילה במקף (-, –, —, ־) לא תוצג
  */
@@ -172,8 +172,34 @@ function formatTimeLabel_(d) {
 }
 
 /**
- * תאריך עברי בלבד (ירושלים) — API של hebcal, שדה hebrew (למשל י״ז באייר תשפ״ו)
- * @return {{line1:string,line2:string}} line2 ריק — לא מוצג לועזי כפול
+ * תווית לועזית בעברית (יום חודש שנה)
+ */
+function gregorianDateHebrewLabel_(gy, gm, gd) {
+  var months = [
+    'ינואר',
+    'פברואר',
+    'מרץ',
+    'אפריל',
+    'מאי',
+    'יוני',
+    'יולי',
+    'אוגוסט',
+    'ספטמבר',
+    'אוקטובר',
+    'נובמבר',
+    'דצמבר'
+  ];
+  return gd + ' ב' + months[gm - 1] + ' ' + gy;
+}
+
+/** מסיר ניקוד ממחרוזת עברית */
+function stripHebrewNiqqud_(s) {
+  return String(s || '').replace(/[\u0591-\u05C7]/g, '');
+}
+
+/**
+ * שורת תאריך מ-hebcal: אותיות עבריות (heDateParts) | לועזי בעברית
+ * @return {{line1:string,line2:string}}
  */
 function getHebrewDateLinesForJerusalemToday_() {
   var empty = { line1: '', line2: '' };
@@ -194,33 +220,77 @@ function getHebrewDateLinesForJerusalemToday_() {
     var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
     if (res.getResponseCode() !== 200) return empty;
     var j = JSON.parse(res.getContentText());
-    var line1 = String(j.hebrew || '').trim();
-    return { line1: line1, line2: '' };
+    var heb = '';
+    if (j.heDateParts && j.heDateParts.d && j.heDateParts.m && j.heDateParts.y) {
+      heb = String(j.heDateParts.d) + ' ' + String(j.heDateParts.m) + ' ' + String(j.heDateParts.y);
+    } else {
+      heb = stripHebrewNiqqud_(String(j.hebrew || '').trim());
+    }
+    var greg = gregorianDateHebrewLabel_(gy, gm, gd);
+    return { line1: heb + ' | ' + greg, line2: '' };
   } catch (e) {
     return empty;
   }
 }
 
+function inferImageMimeFromName_(name) {
+  var n = String(name || '').toLowerCase();
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+  if (n.endsWith('.gif')) return 'image/gif';
+  if (n.endsWith('.webp')) return 'image/webp';
+  if (n.endsWith('.bmp')) return 'image/bmp';
+  if (n.endsWith('.svg')) return 'image/svg+xml';
+  return 'image/jpeg';
+}
+
+function guessImageMime_(blob, fileName) {
+  var mt = String(blob.getContentType() || '').toLowerCase();
+  if (mt.indexOf('image/') === 0) return mt;
+  if (!mt || mt === 'application/octet-stream') return inferImageMimeFromName_(fileName);
+  return mt;
+}
+
+function isLikelyImageFile_(file) {
+  var mt = String(file.getMimeType() || '').toLowerCase();
+  if (mt.indexOf('image/') === 0) return true;
+  var n = String(file.getName() || '').toLowerCase();
+  return /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(n);
+}
+
 /**
- * תמונות לסליידשואו מתיקיית Drive.
- * קבצים עד ~320KB נשלחים כ-data URL (עובד גם בלי "פתוח לכולם" — הרצה כבעל היישומון).
- * קבצים גדולים: נסיון קישור thumbnail (דורש לרוב שיתוף צפייה לכל מי שיש לו הקישור).
+ * @param {GoogleAppsScript.Drive.Folder} folder
+ * @param {number} depth
+ * @param {number} maxDepth
+ * @param {GoogleAppsScript.Drive.File[]} out
+ */
+function collectImagesFromFolderRecursive_(folder, depth, maxDepth, out) {
+  var it = folder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (isLikelyImageFile_(f)) out.push(f);
+  }
+  if (depth >= maxDepth) return;
+  var fit = folder.getFolders();
+  while (fit.hasNext()) {
+    collectImagesFromFolderRecursive_(fit.next(), depth + 1, maxDepth, out);
+  }
+}
+
+/**
+ * תמונות לסליידשואו מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
+ * קבצים עד ~800KB כ-data URL; גדולים יותר — uc?export=view (דורש תיקייה/קובץ פתוחים לצפייה).
  * @return {string[]}
  */
 function getDrivePublicImageUrls_() {
   var fid = PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID');
   if (!fid || !String(fid).trim()) return [];
   var MAX_FILES = 5;
-  var MAX_BYTES = 320000;
+  var MAX_BYTES = 550000;
   try {
     var folder = DriveApp.getFolderById(String(fid).trim());
-    var it = folder.getFiles();
     var files = [];
-    while (it.hasNext()) {
-      var f = it.next();
-      var mt = String(f.getMimeType() || '');
-      if (mt.indexOf('image/') === 0) files.push(f);
-    }
+    collectImagesFromFolderRecursive_(folder, 0, 2, files);
     files.sort(function (a, b) {
       return String(a.getName()).localeCompare(String(b.getName()), 'he');
     });
@@ -229,10 +299,14 @@ function getDrivePublicImageUrls_() {
       var file = files[i];
       var blob = file.getBlob();
       var n = blob.getBytes().length;
+      if (n === 0) continue;
+      var mt = guessImageMime_(blob, file.getName());
+      if (mt.indexOf('image/') !== 0) continue;
       if (n <= MAX_BYTES) {
-        out.push('data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()));
+        out.push('data:' + mt + ';base64,' + Utilities.base64Encode(blob.getBytes()));
       } else {
-        out.push('https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200');
+        var id = file.getId();
+        out.push('https://drive.google.com/uc?export=view&id=' + id);
       }
     }
     return out;
