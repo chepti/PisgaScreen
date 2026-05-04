@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --teal: #0097a7;
@@ -19,7 +22,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: "Segoe UI", "Rubik", "Heebo", "Assistant", sans-serif;
+      font-family: "Heebo", "Segoe UI", system-ui, "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
       background: var(--bg-dark);
       color: var(--text-white);
       min-height: 100vh;
@@ -148,7 +151,7 @@
     .logo-wrap {
       align-self: center;
       width: auto;
-      max-width: 200px;
+      max-width: min(320px, 28vw);
       margin: 0 auto;
       padding: 0.55rem 0.75rem 0.85rem;
       background: rgba(255,255,255,0.98);
@@ -162,7 +165,7 @@
       display: block;
       width: 100%;
       height: auto;
-      max-height: clamp(72px, 12vh, 130px);
+      max-height: clamp(80px, 14vh, 200px);
       object-fit: contain;
     }
     .datetime-stack {
@@ -175,7 +178,7 @@
       width: 100%;
     }
     .clock {
-      font-size: clamp(2.85rem, 7vw, 4.6rem);
+      font-size: clamp(2.85rem, 6vw + 1rem, 6rem);
       font-weight: 700;
       color: var(--blue);
       letter-spacing: 0.06em;
@@ -184,7 +187,7 @@
       animation: floatIn 1s ease-out 0.12s both;
     }
     .date-line {
-      font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+      font-size: clamp(1.2rem, 1.8vw + 0.35rem, 2.15rem);
       font-weight: 600;
       color: var(--yellow);
       text-align: center;
@@ -208,7 +211,7 @@
       position: relative;
       z-index: 2;
       display: inline-block;
-      max-width: min(96%, 42rem);
+      max-width: min(96%, min(52rem, 92vw));
       margin-inline-end: auto;
       margin-inline-start: 0;
       margin-top: 0.35rem;
@@ -220,7 +223,7 @@
       background: rgba(0, 151, 167, 0.95);
       color: #fff;
       padding: 0.85rem 1.35rem 0.85rem 2.25rem;
-      font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+      font-size: clamp(1.2rem, 1.4vw + 0.55rem, 2.1rem);
       font-weight: 700;
       clip-path: polygon(2.25rem 0, 100% 0, 100% 100%, 0 100%);
     }
@@ -255,11 +258,11 @@
       height: 0;
     }
     .list {
-      width: min(78%, 52rem);
+      width: min(94%, min(72rem, 100% - 1.5rem));
       max-width: 100%;
       margin-inline-start: 0;
       margin-inline-end: auto;
-      padding: 1rem 1.25rem 2rem 4%;
+      padding: 1rem 1.25rem 2rem 3%;
       min-height: 100%;
       position: relative;
     }
@@ -275,10 +278,10 @@
       background: var(--card-bg);
       border-right: 3px solid var(--teal);
       border-radius: 12px;
-      padding: 1rem 1.25rem 1rem 1rem;
+      padding: clamp(1rem, 1.2vw, 1.35rem) clamp(1.1rem, 1.4vw, 1.5rem) clamp(1rem, 1.2vw, 1.35rem) clamp(0.95rem, 1.1vw, 1.25rem);
       margin-bottom: 0.85rem;
       display: grid;
-      grid-template-columns: minmax(88px, 18%) 1fr;
+      grid-template-columns: minmax(100px, 16%) 1fr;
       gap: 0.55rem 0.85rem;
       align-items: start;
       opacity: 0;
@@ -309,7 +312,7 @@
       justify-content: flex-start;
       gap: 0.15rem;
       color: var(--yellow);
-      font-size: clamp(0.95rem, 1.65vw, 1.15rem);
+      font-size: clamp(1rem, 1.1vw + 0.45rem, 1.75rem);
       line-height: 1.25;
     }
     .room-label {
@@ -323,27 +326,27 @@
       font-size: 1.05em;
     }
     .title {
-      font-size: clamp(1.05rem, 2vw, 1.45rem);
+      font-size: clamp(1.15rem, 1.15vw + 0.75rem, 2.45rem);
       font-weight: 700;
       color: var(--text-white);
     }
     .facilitator {
       color: var(--orange);
-      font-size: clamp(0.88rem, 1.45vw, 1.02rem);
+      font-size: clamp(0.95rem, 0.85vw + 0.55rem, 1.45rem);
     }
     .facilitator.is-empty {
       display: none;
     }
     .times {
       color: var(--blue);
-      font-size: clamp(0.85rem, 1.3vw, 0.96rem);
+      font-size: clamp(0.95rem, 0.7vw + 0.5rem, 1.35rem);
       font-variant-numeric: tabular-nums;
     }
     .empty, .error-msg {
       padding: 2rem;
       text-align: center;
       color: var(--muted);
-      font-size: 1.05rem;
+      font-size: clamp(1.05rem, 1vw + 0.4rem, 1.45rem);
       animation: fadeIn 0.8s ease both;
     }
     .error-msg { color: #ffcdd2; }
@@ -417,7 +420,7 @@
       <aside class="sidebar">
         <div class="sidebar-stack">
           <div class="logo-wrap" id="logoBox">
-            <img src="https://ma-pisga.schooly.co.il/wp-content/uploads/2025/05/Layer-46.png" alt="פסגה מעלה אדומים" width="280" height="120" loading="eager" decoding="async">
+            <img src="https://ma-pisga.schooly.co.il/wp-content/uploads/2025/05/Layer-46.png" alt="פסגה מעלה אדומים" width="280" height="120" loading="eager" decoding="async" referrerpolicy="no-referrer">
           </div>
           <div class="datetime-stack">
             <div class="clock" id="clock">--:--</div>
@@ -679,8 +682,9 @@
         return;
       }
       if (pageRoot) pageRoot.classList.add('has-slides');
-      media.innerHTML = '<img class="slide-bg visible" alt="" decoding="async">';
+      media.innerHTML = '<img class="slide-bg visible" alt="" decoding="async" loading="eager" referrerpolicy="no-referrer">';
       var img = media.querySelector('img');
+      if (img) img.referrerPolicy = 'no-referrer';
       var idx = 0;
       function driveFileIdFromUrl_(u) {
         var s = String(u || '');
