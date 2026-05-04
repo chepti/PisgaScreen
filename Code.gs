@@ -348,6 +348,36 @@ function collectImagesFromFolderRecursive_(folder, depth, maxDepth, out) {
 }
 
 /**
+ * קישורי תמונה מטאב "תמונות" (עמודה A, עד 16 שורות).
+ * בקובץ Code.gs כדי שלא תופיע שגיאה אם בפרויקט Apps Script חסר קובץ SheetsSync.
+ * @return {string[]}
+ */
+function getSlideshowUrlsFromSheet_() {
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id || !String(id).trim()) return [];
+  try {
+    var ss = SpreadsheetApp.openById(String(id).trim());
+    var sh = ss.getSheetByName('תמונות');
+    if (!sh) return [];
+    var last = sh.getLastRow();
+    if (last < 1) return [];
+    var n = Math.min(last, 20);
+    var vals = sh.getRange(1, 1, n, 1).getValues();
+    var out = [];
+    for (var i = 0; i < vals.length; i++) {
+      var u = String(vals[i][0] || '').trim();
+      if (!u || u.indexOf('http') !== 0) continue;
+      if (!/^https?:\/\//i.test(u)) continue;
+      out.push(u);
+      if (out.length >= 16) break;
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+/**
  * מזהי קבצי תמונה מתיקיית Drive (כולל תת־תיקיות עד עומק 2).
  * @return {string[]}
  */

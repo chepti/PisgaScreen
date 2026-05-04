@@ -3,11 +3,10 @@
  * מיזוג: אירועים חדשים נוספים; לשורות קיימות (לפי eventId) מתעדכנות רק start/end מהיומן.
  * כותרת/מנחה/חדר מהגיליון לא נדרסים. אין מחיקה אוטומטית של שורות.
  *
- * טאב "תמונות" (אופציונלי): עמודה A — קישורי https לתמונות לסליידשואו (שורה לכל קישור).
+ * טאב "תמונות" (אופציונלי): עמודה A — קישורי https; הקריאה ב־Code.gs (getSlideshowUrlsFromSheet_).
  */
 
 var SHEET_TAB = 'לוח';
-var SHEET_IMAGES_TAB = 'תמונות';
 
 var SHEET_MERGE_INTERVAL_MS = 90 * 1000;
 
@@ -165,35 +164,6 @@ function readScheduleRowsFromSheet_() {
     return a.start - b.start;
   });
   return rows;
-}
-
-/**
- * קישורי תמונה מטאב "תמונות" (עמודה A, עד 16 שורות).
- * @return {string[]}
- */
-function getSlideshowUrlsFromSheet_() {
-  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id || !String(id).trim()) return [];
-  try {
-    var ss = SpreadsheetApp.openById(String(id).trim());
-    var sh = ss.getSheetByName(SHEET_IMAGES_TAB);
-    if (!sh) return [];
-    var last = sh.getLastRow();
-    if (last < 1) return [];
-    var n = Math.min(last, 20);
-    var vals = sh.getRange(1, 1, n, 1).getValues();
-    var out = [];
-    for (var i = 0; i < vals.length; i++) {
-      var u = String(vals[i][0] || '').trim();
-      if (!u || u.indexOf('http') !== 0) continue;
-      if (!/^https?:\/\//i.test(u)) continue;
-      out.push(u);
-      if (out.length >= 16) break;
-    }
-    return out;
-  } catch (e) {
-    return [];
-  }
 }
 
 function parseSheetTime_(dayKey, hm) {
