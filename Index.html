@@ -48,17 +48,17 @@
       inset: 0;
       overflow: hidden;
     }
-    /* גובה מלא של האזור — ללא זום cover; חיתוך צדדי בלבד אם התמונה רחבה */
+    /* גובה מלא, צמוד לשמאל המסך (אזור ה-clip); חיתוך מימין אם צריך */
     .page-slide-media .slide-bg {
       position: absolute;
       height: 100%;
       width: auto;
       max-width: none;
       max-height: 100%;
-      left: 50%;
+      left: 0;
       top: 50%;
-      transform: translate(-50%, -50%);
-      object-position: center;
+      transform: translateY(-50%);
+      object-position: left center;
       opacity: 0;
       transition: opacity 0.95s ease-in-out;
     }
@@ -246,19 +246,13 @@
       overflow-y: auto;
       scroll-behavior: smooth;
       -webkit-overflow-scrolling: touch;
-      scrollbar-color: rgba(0, 151, 167, 0.75) rgba(0, 0, 0, 0.25);
-      scrollbar-width: thin;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
     }
     .list-scroll-port::-webkit-scrollbar {
-      width: 10px;
-    }
-    .list-scroll-port::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.2);
-      border-radius: 8px;
-    }
-    .list-scroll-port::-webkit-scrollbar-thumb {
-      background: rgba(0, 151, 167, 0.65);
-      border-radius: 8px;
+      display: none;
+      width: 0;
+      height: 0;
     }
     .list {
       width: min(78%, 52rem);
@@ -414,7 +408,7 @@
         </div>
         <div class="list-wrap">
           <div class="list-clip">
-            <div class="list-scroll-port">
+            <div class="list-scroll-port" id="listScrollPort" aria-label="רשימת אירועים">
               <div class="list" id="list"></div>
             </div>
           </div>
@@ -810,6 +804,22 @@
         })
         .getTodaySchedulePayload();
     }
+
+    /* גלילה במקלדת — הפס מוסתר אבל גלגלת עדיין עובדת */
+    document.addEventListener('keydown', function (e) {
+      var port = document.getElementById('listScrollPort');
+      if (!port || port.scrollHeight <= port.clientHeight + 1) return;
+      var line = Math.max(48, Math.round(port.clientHeight * 0.12));
+      var page = Math.round(port.clientHeight * 0.85);
+      var d = 0;
+      if (e.key === 'ArrowDown') d = line;
+      else if (e.key === 'ArrowUp') d = -line;
+      else if (e.key === 'PageDown') d = page;
+      else if (e.key === 'PageUp') d = -page;
+      else return;
+      port.scrollTop += d;
+      e.preventDefault();
+    });
 
     tickClock();
     setInterval(tickClock, 1000);
