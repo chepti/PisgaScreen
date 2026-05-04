@@ -194,6 +194,14 @@ function stripHebrewNiqqud_(s) {
   return String(s || '').replace(/[\u0591-\u05C7]/g, '');
 }
 
+/** שם חודש עברי בהקשר תאריך — מוסיף ב׳ אם חסר (אייר → באייר, טבת → בטבת) */
+function hebrewMonthWithBe_(monthPart) {
+  var m = stripHebrewNiqqud_(String(monthPart || '').trim()).replace(/\s+/g, ' ').trim();
+  if (!m) return m;
+  if (m.charAt(0) === 'ב') return m;
+  return 'ב' + m;
+}
+
 /** hebcal מחזיר לעיתים hm באנגלית (Iyyar) כשאין שם עברי בשדה אחר */
 function englishHmToHebrewMonth_(hm) {
   var map = {
@@ -325,6 +333,7 @@ function getHebrewDateLinesForJerusalemToday_() {
         if (mappedM) monthPart = mappedM;
       }
       if (!isNaN(hdN) && !isNaN(hyN)) {
+        monthPart = hebrewMonthWithBe_(monthPart);
         heb = hebrewDayLetters_(hdN) + ' ' + monthPart + ' ' + hebrewYearLettersHy_(hyN);
       }
     }
@@ -344,7 +353,7 @@ function getHebrewDateLinesForJerusalemToday_() {
       } else {
         yearPart = stripHebrewNiqqud_(String(yRaw).trim());
       }
-      heb = dayPart + ' ' + monthPart2 + ' ' + yearPart;
+      heb = dayPart + ' ' + hebrewMonthWithBe_(monthPart2) + ' ' + yearPart;
     }
     if (!heb && j.hebrew) {
       heb = stripHebrewNiqqud_(String(j.hebrew).trim()).replace(/\s+/g, ' ');

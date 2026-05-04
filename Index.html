@@ -515,6 +515,13 @@
       return { y: y, m: m, d: day };
     }
 
+    function hebrewMonthWithBe_(monthLong) {
+      var m = stripHebrewNiqqud_(monthLong).replace(/\s+/g, ' ').trim();
+      if (!m) return m;
+      if (m.charAt(0) === 'ב') return m;
+      return 'ב' + m;
+    }
+
     /** שעון 24 שעות לפי Asia/Jerusalem */
     function tickClock() {
       var d = new Date();
@@ -566,7 +573,7 @@
               timeZone: 'Asia/Jerusalem',
               month: 'long'
             }).format(d);
-            monthLong = stripHebrewNiqqud_(monthLong).replace(/\s+/g, ' ').trim();
+            monthLong = hebrewMonthWithBe_(monthLong);
             heb =
               hebrewDayLetters_(cal.d) + ' ' + monthLong + ' ' + hebrewYearLettersHy_(cal.y);
           } else {
