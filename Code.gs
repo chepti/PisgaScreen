@@ -1,14 +1,14 @@
 /**
  * לוח פסגה — יישומון Web ל-Apps Script
  *
- * הגדרה:
- * 1. מזהה יומן (Calendar ID) לרוב הוא כתובת האימייל של היומן, למשל mazkirutpisga@jerschools.org.il
- *    (זה אותו ערך כמו ב־embed אחרי src= וב־ical אחרי .../ical/HERE/public/...). אפשר לעקוף ב-Script Properties: CALENDAR_ID
- * 2. פרסום כ-Web app: הפעלה כמשתמש שבבעלותו היומן, גישה "כל מי שיש לו הקישור"
+ * הגדרה (Script Properties):
+ * - CALENDAR_ID — מזהה יומן (ברירת מחדל: mazkirutpisga@jerschools.org.il)
+ * - SHEET_ID — מזהה גיליון אליו נכתב הלוח היומי (גיליון "לוח"); ללא זה — קריאה ישירה מהיומן
+ * - DRIVE_FOLDER_ID — תיקייה עם תמונות לסליידשואו (ציבורי לצפייה או קישור תמונה)
  *
- * פורמט מומלץ לכתיבה מכאן ואילך (אחד מהבאים):
- * א) כותרת | שם מנחה | חדר   (למשל: מצטיינים | זילפה כהן | חדר ענבר)
- * ב) שדה "מיקום" = שם החדר, שורה ראשונה בתיאור = שם המנחה, כותרת = שם הפעילות
+ * תאריך עברי: המרה דרך hebcal JSON (תואם לשימוש ב-pyluach/hebcal כמקור לוח עברי)
+ *
+ * הסתרת אירועים: כותרת שמתחילה במקף (-, –, —, ־) לא תוצג
  */
 
 var PROP_CALENDAR_ID = 'CALENDAR_ID';
@@ -30,7 +30,7 @@ function include(filename) {
 }
 
 /**
- * JSON בטוח להטמעה בתוך תגית script (מונע שבירה בגלל </script> בתוכן)
+ * JSON בטוח להטמעה בתוך תגית script
  * @param {Object} obj
  * @return {string}
  */
@@ -42,27 +42,65 @@ function jsonForHtmlScript_(obj) {
 }
 
 /**
- * נקרא מהדפדפן לרענון תוכן (ללא רענון מלא של הדף)
  * @return {Object}
  */
 function getTodaySchedulePayload() {
+  var props = PropertiesService.getScriptProperties();
+  var hasSheet = !!(props.getProperty('SHEET_ID') && String(props.getProperty('SHEET_ID')).trim());
+
+  /** @type {ScheduleRow[]} */
+  var rows = [];
+  var ok = true;
+  var errMsg = '';
+
+  if (hasSheet) {
+    try {
+      ensureSheetSyncedForJerusalemToday_();
+      rows = readScheduleRowsFromSheet_();
+    } catch (e) {
+      ok = false;
+      errMsg = String(e && e.message ? e.message : e);
+    }
+  } else {
+    var cal = CalendarApp.getCalendarById(getCalendarId_());
+    if (!cal) {
+      ok = false;
+      errMsg = 'יומן לא נמצא. בדקו את CALENDAR_ID.';
+    } else {
+      try {
+        rows = fetchTodayRowsFromCalendar_();
+      } catch (e2) {
+        ok = false;
+        errMsg = String(e2 && e2.message ? e2.message : e2);
+      }
+    }
+  }
+
+  var meta = {
+    serverNow: Date.now(),
+    hebrew: getHebrewDateLinesForJerusalemToday_(),
+    slideshowUrls: getDrivePublicImageUrls_()
+  };
+
+  if (!ok) {
+    return Object.assign({ ok: false, error: errMsg || 'שגיאה בטעינת נתונים', rows: [] }, meta);
+  }
+  return Object.assign({ ok: true, rows: rows }, meta);
+}
+
+/** @return {ScheduleRow[]} */
+function fetchTodayRowsFromCalendar_() {
   var calId = getCalendarId_();
   var cal = CalendarApp.getCalendarById(calId);
-  if (!cal) {
-    return {
-      ok: false,
-      error: 'יומן לא נמצא. בדקו את CALENDAR_ID ב-Project Properties.',
-      rows: [],
-      serverNow: Date.now()
-    };
-  }
+  if (!cal) return [];
   var start = startOfTodayJerusalem_();
   var end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   var events = cal.getEvents(start, end);
-  /** @type {ScheduleRow[]} */
   var rows = [];
   for (var i = 0; i < events.length; i++) {
     var ev = events[i];
+    var raw = String(ev.getTitle() || '').trim();
+    if (shouldHideEventTitle_(raw)) continue;
     var parsed = parseCalendarEvent_(ev);
     rows.push({
       title: parsed.title,
@@ -77,7 +115,19 @@ function getTodaySchedulePayload() {
   rows.sort(function (a, b) {
     return a.start - b.start;
   });
-  return { ok: true, rows: rows, serverNow: Date.now() };
+  return rows;
+}
+
+/**
+ * אירוע להסתרה: כותרת שמתחילה במקף (ASCII או מקף עברי/en dash)
+ * @param {string} raw
+ * @return {boolean}
+ */
+function shouldHideEventTitle_(raw) {
+  var s = String(raw || '').replace(/^\uFEFF/, '').trim();
+  if (!s) return true;
+  var c0 = s.charAt(0);
+  return c0 === '-' || c0 === '\u2013' || c0 === '\u2014' || c0 === '\u05BE';
 }
 
 function getCalendarId_() {
@@ -87,8 +137,8 @@ function getCalendarId_() {
 }
 
 function startOfTodayJerusalem_() {
-  var now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  var key = todayKeyJerusalem_();
+  return parseDayKeyToStart_(key);
 }
 
 function formatTimeLabel_(d) {
@@ -99,6 +149,81 @@ function formatTimeLabel_(d) {
   if (h12 === 0) h12 = 12;
   var mm = m < 10 ? '0' + m : String(m);
   return h12 + ':' + mm + ' ' + ampm;
+}
+
+/**
+ * תאריך עברי + לועזי (ירושלים) — API של hebcal
+ * @return {{line1:string,line2:string}}
+ */
+function getHebrewDateLinesForJerusalemToday_() {
+  var empty = { line1: '', line2: '' };
+  try {
+    var tz = 'Asia/Jerusalem';
+    var parts = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd').split('-');
+    var gy = parseInt(parts[0], 10);
+    var gm = parseInt(parts[1], 10);
+    var gd = parseInt(parts[2], 10);
+    var url =
+      'https://www.hebcal.com/converter?cfg=json&gy=' +
+      gy +
+      '&gm=' +
+      gm +
+      '&gd=' +
+      gd +
+      '&g2h=1';
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() !== 200) return empty;
+    var j = JSON.parse(res.getContentText());
+    var line1 = String(j.hebrew || '').trim();
+    var weekdays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    var months = [
+      'ינואר',
+      'פברואר',
+      'מרץ',
+      'אפריל',
+      'מאי',
+      'יוני',
+      'יולי',
+      'אוגוסט',
+      'ספטמבר',
+      'אוקטובר',
+      'נובמבר',
+      'דצמבר'
+    ];
+    var jsD = new Date(gy, gm - 1, gd);
+    var line2 =
+      'יום ' + weekdays[jsD.getDay()] + ', ' + gd + ' ב' + months[gm - 1] + ' ' + gy;
+    return { line1: line1, line2: line2 };
+  } catch (e) {
+    return empty;
+  }
+}
+
+/**
+ * קישורי תצוגה לתמונות מתיקיית Drive (תמונות ציבוריות לצפייה)
+ * @return {string[]}
+ */
+function getDrivePublicImageUrls_() {
+  var fid = PropertiesService.getScriptProperties().getProperty('DRIVE_FOLDER_ID');
+  if (!fid || !String(fid).trim()) return [];
+  try {
+    var folder = DriveApp.getFolderById(String(fid).trim());
+    var it = folder.getFiles();
+    var ids = [];
+    while (it.hasNext()) {
+      var f = it.next();
+      var mt = String(f.getMimeType() || '');
+      if (mt.indexOf('image/') === 0) ids.push(f.getId());
+    }
+    ids.sort();
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      out.push('https://drive.google.com/thumbnail?id=' + ids[i] + '&sz=w1200');
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
 }
 
 /**
@@ -149,7 +274,6 @@ function stripNoiseFromTitle_(t) {
 }
 
 /**
- * ניסיון סביר לכותרות ישנות: חילוץ "חדר …", הסרת טלפון ושעות בסוף
  * @param {string} raw
  */
 function parseLegacyTitle_(raw) {
