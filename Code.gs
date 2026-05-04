@@ -2,7 +2,8 @@
  * לוח פסגה — יישומון Web ל-Apps Script
  *
  * הגדרה:
- * 1. Script Properties: מפתח CALENDAR_ID = מזהה יומן Google (מ הגדרות יומן)
+ * 1. מזהה יומן (Calendar ID) לרוב הוא כתובת האימייל של היומן, למשל mazkirutpisga@jerschools.org.il
+ *    (זה אותו ערך כמו ב־embed אחרי src= וב־ical אחרי .../ical/HERE/public/...). אפשר לעקוף ב-Script Properties: CALENDAR_ID
  * 2. פרסום כ-Web app: הפעלה כמשתמש שבבעלותו היומן, גישה "כל מי שיש לו הקישור"
  *
  * פורמט מומלץ לכתיבה מכאן ואילך (אחד מהבאים):
@@ -11,7 +12,7 @@
  */
 
 var PROP_CALENDAR_ID = 'CALENDAR_ID';
-var DEFAULT_CALENDAR_PLACEHOLDER = 'הדבק_כאן_מזהה_יומן@group.calendar.google.com';
+var DEFAULT_CALENDAR_ID = 'mazkirutpisga@jerschools.org.il';
 
 /** @typedef {{title:string,facilitator:string,room:string,start:number,end:number,startLabel:string,endLabel:string}} ScheduleRow */
 
@@ -82,7 +83,7 @@ function getTodaySchedulePayload() {
 function getCalendarId_() {
   var p = PropertiesService.getScriptProperties().getProperty(PROP_CALENDAR_ID);
   if (p && String(p).trim()) return String(p).trim();
-  return DEFAULT_CALENDAR_PLACEHOLDER;
+  return DEFAULT_CALENDAR_ID;
 }
 
 function startOfTodayJerusalem_() {
