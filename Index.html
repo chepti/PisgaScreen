@@ -23,11 +23,15 @@
       background: var(--bg-dark);
       color: var(--text-white);
       min-height: 100vh;
+      height: 100vh;
+      max-height: 100vh;
       overflow: hidden;
     }
     .page {
       position: relative;
       min-height: 100vh;
+      height: 100vh;
+      max-height: 100vh;
       overflow: hidden;
     }
     /* רקע מלא מאחורי הלוח — z-index נמוך כדי שלא יכסה את התוכן */
@@ -61,7 +65,10 @@
       z-index: 2;
       display: grid;
       grid-template-columns: 1fr minmax(260px, 36vw);
-      min-height: 100vh;
+      height: 100vh;
+      max-height: 100vh;
+      min-height: 0;
+      overflow: hidden;
       align-items: stretch;
     }
     .sidebar {
@@ -71,6 +78,10 @@
       justify-content: flex-start;
       padding: 0;
       background: transparent;
+      height: 100%;
+      min-height: 0;
+      max-height: 100vh;
+      overflow: hidden;
     }
     .sidebar-stack {
       display: flex;
@@ -163,9 +174,12 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      min-height: 100vh;
+      height: 100%;
+      max-height: 100vh;
+      min-height: 0;
       position: relative;
       background: transparent;
+      overflow: hidden;
     }
     /* כותרת על צורה נפרדת עם חיתוך אלכסוני */
     .ribbon-wrap {
@@ -189,7 +203,7 @@
       clip-path: polygon(2.25rem 0, 100% 0, 100% 100%, 0 100%);
     }
     .list-wrap {
-      flex: 1;
+      flex: 1 1 auto;
       overflow: hidden;
       position: relative;
       z-index: 2;
@@ -320,7 +334,9 @@
       }
       .board-inner {
         grid-template-columns: 1fr;
-        min-height: auto;
+        height: auto;
+        max-height: none;
+        min-height: 100vh;
       }
       .bg-split::before {
         clip-path: polygon(0 0, 100% 0, 100% 42%, 0 42%);
@@ -401,7 +417,7 @@
       } else {
         hebEl.textContent = fallbackHebrewLine_(new Date());
       }
-      initSlideshow(p && p.slideshowFileIds ? p.slideshowFileIds : []);
+      initSlideshow(p);
     }
 
     function fallbackHebrewLine_(d) {
@@ -424,12 +440,21 @@
       }
     }
 
-    function initSlideshow(fileIds) {
+    /** @param {Object} p payload (slideshowUrls, slideshowFileIds) */
+    function initSlideshow(p) {
       if (slideTimer) {
         clearInterval(slideTimer);
         slideTimer = null;
       }
       var box = document.getElementById('slideBox');
+      var urlsFromSheet = p && p.slideshowUrls && p.slideshowUrls.length ? p.slideshowUrls : [];
+      if (urlsFromSheet.length) {
+        startSlideshowWithUrls_(urlsFromSheet.filter(function (u) {
+          return u && /^https?:\/\//i.test(String(u));
+        }));
+        return;
+      }
+      var fileIds = p && p.slideshowFileIds ? p.slideshowFileIds : [];
       if (!fileIds || !fileIds.length) {
         box.innerHTML = '';
         box.classList.remove('has-slides');
@@ -543,18 +568,19 @@
 
       var list = document.getElementById('list');
       list.className = 'list';
+      list.classList.remove('scrollable');
       list.style.removeProperty('--scroll-duration');
       list.style.removeProperty('--scroll-shift');
 
       if (!payload || !payload.ok) {
         list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
-          '<p class="hint">הגדירו CALENDAR_ID, ובמידת הצורך SHEET_ID (גיליון בשם "לוח"). תמונות Drive: DRIVE_FOLDER_ID; הטעינה דרך השרת (google.script.run). תת־תיקיות נסרקות.</p></div>';
+          '<p class="hint">גיליון "לוח" + אופציונלי טאב "תמונות" (קישורי https בעמודה A). DRIVE_FOLDER_ID אם אין קישורים בגיליון.</p></div>';
         return;
       }
 
       var rows = payload.rows || [];
       if (!rows.length) {
-        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": עמודות start/end כטקסט HH:mm או כשעה/תאריך של Google. אירוע ביומן שמתחיל ב־- מוסתר. אם הגיליון ריק — מוצג גיבוי מהיומן.</p></div>';
+        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": start/end כ־HH:mm. כותרת שמתחילה ב־- מוסתרת. טאב "תמונות" לקישורי תמונה.</p></div>';
         adjustScrollIfNeeded(list);
         return;
       }
@@ -578,10 +604,15 @@
     function adjustScrollIfNeeded(listEl) {
       var wrap = listEl.parentElement;
       requestAnimationFrame(function () {
+        var cards = listEl.querySelectorAll('.event-card').length;
         var overflow = listEl.scrollHeight - wrap.clientHeight;
-        if (overflow > 40) {
+        var needScroll = cards >= 5 || overflow > 40;
+        listEl.classList.remove('scrollable');
+        listEl.style.removeProperty('--scroll-duration');
+        listEl.style.removeProperty('--scroll-shift');
+        if (needScroll && overflow > 8) {
           listEl.classList.add('scrollable');
-          var dur = Math.max(45, Math.min(120, overflow / 8));
+          var dur = Math.max(50, Math.min(140, overflow / 6));
           listEl.style.setProperty('--scroll-duration', dur + 's');
           listEl.style.setProperty('--scroll-shift', '-' + overflow + 'px');
         }

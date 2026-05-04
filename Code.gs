@@ -11,15 +11,12 @@
  * - CALENDAR_ID — מזהה יומן (ברירת מחדל בקוד: mazkirutpisga@jerschools.org.il אם לא הגדרתם)
  * - SHEET_ID — מזהה גיליון Google Sheets (מופיע בכתובת הדפדפן כשהגיליון פתוח:
  *   https://docs.google.com/spreadsheets/d/XXXXXXXX/edit → ה-XXXXXXXX הוא SHEET_ID)
- * - DRIVE_FOLDER_ID — מזהה תיקייה ב-Google Drive (בכתובת: .../folders/YYYYYYYY). תמונות לסליידשואו:
- *   עד 10 קבצים; טעינה בדפדפן — קריאה לשרת לכל תמונה (google.script.run), עד ~1.5MB כ־data URL.
- *   קבצים גדולים מ־~350KB נשלחים כקישור thumbnail (דורש שיתוף ציבורי לצפייה). כולל תת־תיקיות (עומק 2).
+ * - DRIVE_FOLDER_ID — (אופציונלי) תיקיית Drive לתמונות; אם יש טאב "תמונות" בגיליון — קודם משתמשים בקישורים שם.
  *
- * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — נוצרת שורת כותרות ב"לוח" אם חסרה,
- * מיזוג מהיומן (בערך כל 90 שנ׳): מתווספים אירועים חדשים; לשורות קיימות לפי eventId מתעדכנות רק שעות start/end — כותרת/מנחה/חדר מהגיליון נשמרים.
- * אם הגיליון ריק/שגיאה — נפילה לתצוגה מהיומן.
+ * ללא SHEET_ID — הנתונים נמשכים ישירות מהיומן. עם SHEET_ID — גיליון "לוח" הוא מקור התצוגה (אין נפילה אוטומטית ליומן כשאין שורות).
+ * מיזוג מהיומן (בערך כל 90 שנ׳): שורות חדשות; לפי eventId מתעדכנות רק start/end.
  *
- * תאריך: hebcal + גימטריה ליום ולשנה (למשל י״ז באייר ה׳תשפ״ו | 4 במאי 2026)
+ * תאריך: hebcal (מומלץ שדה hebrew אחרי הסרת ניקוד) | לועזי בעברית
  *
  * הסתרת אירועים: כותרת שמתחילה במקף (-, –, —, ־) לא תוצג
  */
@@ -70,9 +67,6 @@ function getTodaySchedulePayload() {
     try {
       ensureSheetMergedForJerusalemToday_();
       rows = readScheduleRowsFromSheet_();
-      if (rows.length === 0) {
-        rows = fetchTodayRowsFromCalendar_();
-      }
     } catch (e) {
       try {
         rows = fetchTodayRowsFromCalendar_();
@@ -106,6 +100,7 @@ function getTodaySchedulePayload() {
   var meta = {
     serverNow: Date.now(),
     hebrew: getHebrewDateLinesForJerusalemToday_(),
+    slideshowUrls: getSlideshowUrlsFromSheet_(),
     slideshowFileIds: getDriveSlideshowFileIds_()
   };
 
@@ -295,18 +290,30 @@ function getHebrewDateLinesForJerusalemToday_() {
     if (res.getResponseCode() !== 200) return empty;
     var j = JSON.parse(res.getContentText());
     var heb = '';
-    if (j.heDateParts && j.heDateParts.d && j.heDateParts.m && j.heDateParts.y) {
+    if (j.hebrew) {
+      heb = stripHebrewNiqqud_(String(j.hebrew).trim()).replace(/\s+/g, ' ');
+    } else if (j.heDateParts && j.heDateParts.d != null && j.heDateParts.m && j.heDateParts.y != null) {
       var monthPart = stripHebrewNiqqud_(String(j.heDateParts.m).trim());
-      var dRaw = String(j.heDateParts.d).trim();
-      var yRaw = String(j.heDateParts.y).trim();
-      var dNum = parseInt(dRaw.replace(/[^\d]/g, ''), 10);
-      var yNum = parseInt(yRaw.replace(/[^\d]/g, ''), 10);
-      var dayPart = /^\d+$/.test(dRaw) && !isNaN(dNum) ? hebrewDayLetters_(dNum) : stripHebrewNiqqud_(dRaw);
-      var yearPart = /^\d+$/.test(yRaw) && !isNaN(yNum) ? hebrewYearLettersHy_(yNum) : stripHebrewNiqqud_(yRaw);
+      var dRaw = j.heDateParts.d;
+      var yRaw = j.heDateParts.y;
+      var dayPart = '';
+      if (typeof dRaw === 'number' || (typeof dRaw === 'string' && /^\d+$/.test(String(dRaw).trim()))) {
+        dayPart = hebrewDayLetters_(parseInt(dRaw, 10));
+      } else {
+        dayPart = stripHebrewNiqqud_(String(dRaw).trim());
+      }
+      var yearPart = '';
+      if (typeof yRaw === 'number' || (typeof yRaw === 'string' && /^\d+$/.test(String(yRaw).trim()))) {
+        yearPart = hebrewYearLettersHy_(parseInt(yRaw, 10));
+      } else {
+        yearPart = stripHebrewNiqqud_(String(yRaw).trim());
+      }
       heb = dayPart + ' ' + monthPart + ' ' + yearPart;
-    } else {
-      heb = stripHebrewNiqqud_(String(j.hebrew || '').trim());
+    } else if (j.hd != null && j.hy != null) {
+      var hm2 = stripHebrewNiqqud_(String(j.hm || '').trim());
+      heb = hebrewDayLetters_(parseInt(j.hd, 10)) + ' ' + hm2 + ' ' + hebrewYearLettersHy_(parseInt(j.hy, 10));
     }
+    if (!heb) heb = '';
     var greg = gregorianDateHebrewLabel_(gy, gm, gd);
     return { line1: heb + ' | ' + greg, line2: '' };
   } catch (e) {
