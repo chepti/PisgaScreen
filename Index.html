@@ -34,6 +34,52 @@
       max-height: 100vh;
       overflow: hidden;
     }
+    /* סלייד: מלא מסך מאחורי הכל, חתוך לאותו אלכסון כמו האזור הטורקיז (נכנס מתחת לאפור ונחתך בדיוק בקו) */
+    .page-slide-stack {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      clip-path: polygon(0 0, var(--split-top) 0, var(--split-bottom) 100%, 0 100%);
+      overflow: hidden;
+    }
+    .page-slide-media {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .page-slide-media .slide-bg {
+      position: absolute;
+      width: 135%;
+      height: 135%;
+      min-width: 100%;
+      min-height: 100%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      object-fit: cover;
+      object-position: center;
+      opacity: 0;
+      transition: opacity 0.95s ease-in-out;
+    }
+    .page-slide-media .slide-bg.visible {
+      opacity: 1;
+    }
+    .page-slide-stack .page-slide-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      background: linear-gradient(165deg, rgba(0, 124, 138, 0.78) 0%, rgba(0, 77, 92, 0.72) 50%, rgba(0, 54, 61, 0.82) 100%);
+    }
+    .page.has-slides .page-slide-stack .page-slide-veil {
+      opacity: 1;
+    }
+    .page.has-slides .bg-split::before {
+      opacity: 0.28;
+    }
     /* רקע מלא מאחורי הלוח — z-index נמוך כדי שלא יכסה את התוכן */
     .bg-split {
       position: absolute;
@@ -51,6 +97,8 @@
     .bg-split::before {
       background: linear-gradient(165deg, #007c8a 0%, var(--teal-dark) 55%, #00363d 100%);
       clip-path: polygon(0 0, var(--split-top) 0, var(--split-bottom) 100%, 0 100%);
+      opacity: 1;
+      transition: opacity 0.5s ease;
     }
     .bg-split::after {
       background-color: var(--bg-dark);
@@ -83,39 +131,6 @@
       min-height: 0;
       max-height: 100vh;
       overflow: hidden;
-    }
-    /* תמונות סלייד ברקע עמודת הסיידבר, מתחת לשכבת טורקיז שקופה */
-    .sidebar-media {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    .sidebar-media .slide-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      opacity: 0;
-      transition: opacity 0.95s ease-in-out;
-    }
-    .sidebar-media .slide-bg.visible {
-      opacity: 1;
-    }
-    .sidebar-veil {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.45s ease;
-      background: linear-gradient(165deg, rgba(0, 124, 138, 0.82) 0%, rgba(0, 77, 92, 0.76) 50%, rgba(0, 54, 61, 0.85) 100%);
-    }
-    .sidebar.has-slides .sidebar-veil {
-      opacity: 1;
     }
     .sidebar-stack {
       position: relative;
@@ -356,6 +371,9 @@
       .bg-split::after {
         clip-path: polygon(0 38%, 100% 38%, 100% 100%, 0 100%);
       }
+      .page-slide-stack {
+        clip-path: polygon(0 0, 100% 0, 100% 42%, 0 42%);
+      }
       .sidebar-stack { height: auto; }
       .list { width: 100%; margin-inline-end: 0; padding-inline: 1rem; }
     }
@@ -364,6 +382,10 @@
 <body>
   <div class="page">
     <div class="bg-split" aria-hidden="true"></div>
+    <div class="page-slide-stack" id="pageSlideStack" aria-hidden="true">
+      <div class="page-slide-media" id="pageSlideMedia"></div>
+      <div class="page-slide-veil"></div>
+    </div>
     <div class="board-inner">
       <main class="main">
         <div class="ribbon-wrap">
@@ -376,8 +398,6 @@
         </div>
       </main>
       <aside class="sidebar">
-        <div class="sidebar-media" id="sidebarMedia" aria-hidden="true"></div>
-        <div class="sidebar-veil" aria-hidden="true"></div>
         <div class="sidebar-stack">
           <div class="logo-wrap" id="logoBox">
             <img src="https://ma-pisga.schooly.co.il/wp-content/uploads/2025/05/Layer-46.png" alt="פסגה מעלה אדומים" width="280" height="120" loading="eager" decoding="async">
@@ -460,10 +480,10 @@
         clearInterval(slideTimer);
         slideTimer = null;
       }
-      var media = document.getElementById('sidebarMedia');
-      var sidebar = document.querySelector('.sidebar');
+      var media = document.getElementById('pageSlideMedia');
+      var pageRoot = document.querySelector('.page');
       if (media) media.innerHTML = '';
-      if (sidebar) sidebar.classList.remove('has-slides');
+      if (pageRoot) pageRoot.classList.remove('has-slides');
       var urlsFromSheet = p && p.slideshowUrls && p.slideshowUrls.length ? p.slideshowUrls : [];
       if (urlsFromSheet.length) {
         startSlideshowWithUrls_(urlsFromSheet.filter(function (u) {
@@ -513,15 +533,15 @@
         clearInterval(slideTimer);
         slideTimer = null;
       }
-      var media = document.getElementById('sidebarMedia');
-      var sidebar = document.querySelector('.sidebar');
+      var media = document.getElementById('pageSlideMedia');
+      var pageRoot = document.querySelector('.page');
       if (!media) return;
       if (!urls || !urls.length) {
         media.innerHTML = '';
-        if (sidebar) sidebar.classList.remove('has-slides');
+        if (pageRoot) pageRoot.classList.remove('has-slides');
         return;
       }
-      if (sidebar) sidebar.classList.add('has-slides');
+      if (pageRoot) pageRoot.classList.add('has-slides');
       media.innerHTML = '<img class="slide-bg visible" alt="" decoding="async">';
       var img = media.querySelector('img');
       var idx = 0;
