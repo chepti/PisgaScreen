@@ -238,32 +238,43 @@
       inset: 0;
       overflow: hidden;
     }
+    /* גלילה ידנית (עכבר/מגע) + אנימציה אוטומטית על הרשימה */
+    .list-scroll-port {
+      position: absolute;
+      inset: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-color: rgba(0, 151, 167, 0.75) rgba(0, 0, 0, 0.25);
+      scrollbar-width: thin;
+    }
+    .list-scroll-port::-webkit-scrollbar {
+      width: 10px;
+    }
+    .list-scroll-port::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+    }
+    .list-scroll-port::-webkit-scrollbar-thumb {
+      background: rgba(0, 151, 167, 0.65);
+      border-radius: 8px;
+    }
     .list {
       width: min(78%, 52rem);
       max-width: 100%;
       margin-inline-start: 0;
       margin-inline-end: auto;
       padding: 1rem 1.25rem 2rem 4%;
-      height: 100%;
-      max-height: 100%;
-      overflow-x: hidden;
-      overflow-y: auto;
-      scroll-behavior: smooth;
-      -webkit-overflow-scrolling: touch;
+      min-height: 100%;
       position: relative;
-      scrollbar-color: rgba(0, 151, 167, 0.75) rgba(0, 0, 0, 0.25);
-      scrollbar-width: thin;
     }
-    .list::-webkit-scrollbar {
-      width: 10px;
+    .list.scrollable {
+      animation: slowScroll var(--scroll-duration, 60s) linear infinite alternate;
     }
-    .list::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.2);
-      border-radius: 8px;
-    }
-    .list::-webkit-scrollbar-thumb {
-      background: rgba(0, 151, 167, 0.65);
-      border-radius: 8px;
+    @keyframes slowScroll {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(var(--scroll-shift, 0)); }
     }
     .event-card {
       position: relative;
@@ -403,7 +414,9 @@
         </div>
         <div class="list-wrap">
           <div class="list-clip">
-            <div class="list" id="list"></div>
+            <div class="list-scroll-port">
+              <div class="list" id="list"></div>
+            </div>
           </div>
         </div>
       </main>
@@ -736,16 +749,20 @@
 
       var list = document.getElementById('list');
       list.className = 'list';
+      list.style.removeProperty('--scroll-duration');
+      list.style.removeProperty('--scroll-shift');
 
       if (!payload || !payload.ok) {
         list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
           '<p class="hint">גיליון "לוח" + אופציונלי טאב "תמונות" (קישורי https בעמודה A). DRIVE_FOLDER_ID אם אין קישורים בגיליון.</p></div>';
+        adjustScrollIfNeeded(list);
         return;
       }
 
       var rows = payload.rows || [];
       if (!rows.length) {
         list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": start/end כ־HH:mm. כותרת שמתחילה ב־- מוסתרת. טאב "תמונות" לקישורי תמונה.</p></div>';
+        adjustScrollIfNeeded(list);
         return;
       }
 
@@ -762,6 +779,26 @@
         html += '</article>';
       }
       list.innerHTML = html;
+      adjustScrollIfNeeded(list);
+    }
+
+    function adjustScrollIfNeeded(listEl) {
+      var port = listEl.parentElement;
+      if (!port || !port.classList.contains('list-scroll-port')) return;
+      requestAnimationFrame(function () {
+        var cards = listEl.querySelectorAll('.event-card').length;
+        var overflow = listEl.scrollHeight - port.clientHeight;
+        var needScroll = cards >= 5 || overflow > 40;
+        listEl.classList.remove('scrollable');
+        listEl.style.removeProperty('--scroll-duration');
+        listEl.style.removeProperty('--scroll-shift');
+        if (needScroll && overflow > 8) {
+          listEl.classList.add('scrollable');
+          var dur = Math.max(50, Math.min(140, overflow / 6));
+          listEl.style.setProperty('--scroll-duration', dur + 's');
+          listEl.style.setProperty('--scroll-shift', '-' + overflow + 'px');
+        }
+      });
     }
 
     function refreshFromServer() {
