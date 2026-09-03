@@ -315,12 +315,6 @@
       font-size: clamp(1rem, 1.1vw + 0.45rem, 1.75rem);
       line-height: 1.25;
     }
-    .room-label {
-      font-weight: 300;
-      font-size: 0.78em;
-      letter-spacing: 0.04em;
-      opacity: 0.92;
-    }
     .room-name {
       font-weight: 800;
       font-size: 1.05em;
@@ -350,12 +344,6 @@
       animation: fadeIn 0.8s ease both;
     }
     .error-msg { color: #ffcdd2; }
-    .hint {
-      margin-top: 1rem;
-      font-size: 0.88rem;
-      color: var(--muted);
-      line-height: 1.65;
-    }
     @keyframes cardIn {
       from { opacity: 0; transform: translateY(12px); }
       to { opacity: 1; transform: translateY(0); }
@@ -735,11 +723,13 @@
         .replace(/"/g, '&quot;');
     }
 
+    /** עמודת החדר — שם בלבד; בלי חדר נשארת עמודה ריקה כדי לשמור על היישור */
     function roomColumnHtml(roomRaw) {
-      var r = String(roomRaw || '').trim();
-      var name = !r || r === '—' ? '—' : r;
-      if (/^חדר\s+/i.test(name)) name = name.replace(/^חדר\s+/i, '').trim() || '—';
-      return '<div class="room"><div class="room-label">חדר</div><div class="room-name">' + escapeHtml(name) + '</div></div>';
+      var name = String(roomRaw || '').trim();
+      if (name === '—') name = '';
+      if (/^חדר\s+/i.test(name)) name = name.replace(/^חדר\s+/i, '').trim();
+      if (!name) return '<div class="room"></div>';
+      return '<div class="room"><div class="room-name">' + escapeHtml(name) + '</div></div>';
     }
 
     function renderRows(payload) {
@@ -751,15 +741,14 @@
       list.style.removeProperty('--scroll-shift');
 
       if (!payload || !payload.ok) {
-        list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
-          '<p class="hint">גיליון "לוח" + אופציונלי טאב "תמונות" (קישורי https בעמודה A). DRIVE_FOLDER_ID אם אין קישורים בגיליון.</p></div>';
+        list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') + '</div>';
         adjustScrollIfNeeded(list);
         return;
       }
 
       var rows = payload.rows || [];
       if (!rows.length) {
-        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": start/end כ־HH:mm. כותרת שמתחילה ב־- מוסתרת. טאב "תמונות" לקישורי תמונה.</p></div>';
+        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.</div>';
         adjustScrollIfNeeded(list);
         return;
       }
