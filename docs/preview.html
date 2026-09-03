@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --teal: #0097a7;
+      --teal-dark: #004d5c;
+      --yellow: #fbc02d;
+      --orange: #f57c00;
+      --blue: #03a9f4;
+      --bg-dark: #141414;
+      --card-bg: rgba(38, 38, 38, 0.92);
+      --text-white: #f5f5f5;
+      --muted: #9e9e9e;
+      --split-top: 44%;
+      --split-bottom: 28%;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Heebo", "Segoe UI", system-ui, "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-white);
+      min-height: 100vh;
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+    .page {
+      position: relative;
+      min-height: 100vh;
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+    /* סלייד: מלא מסך מאחורי הכל, חתוך לאותו אלכסון כמו האזור הטורקיז (נכנס מתחת לאפור ונחתך בדיוק בקו) */
+    .page-slide-stack {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      clip-path: polygon(0 0, var(--split-top) 0, var(--split-bottom) 100%, 0 100%);
+      overflow: hidden;
+    }
+    .page-slide-media {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    /* גובה מלא, צמוד לשמאל המסך (אזור ה-clip); חיתוך מימין אם צריך */
+    .page-slide-media .slide-bg {
+      position: absolute;
+      height: 100%;
+      width: auto;
+      max-width: none;
+      max-height: 100%;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      object-position: left center;
+      opacity: 0;
+      transition: opacity 0.95s ease-in-out;
+    }
+    .page-slide-media .slide-bg.visible {
+      opacity: 1;
+    }
+    .page-slide-stack .page-slide-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      background: linear-gradient(165deg, rgba(0, 124, 138, 0.78) 0%, rgba(0, 77, 92, 0.72) 50%, rgba(0, 54, 61, 0.82) 100%);
+    }
+    .page.has-slides .page-slide-stack .page-slide-veil {
+      opacity: 1;
+    }
+    .page.has-slides .bg-split::before {
+      opacity: 0.28;
+    }
+    /* רקע מלא מאחורי הלוח — z-index נמוך כדי שלא יכסה את התוכן */
+    .bg-split {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .bg-split::before,
+    .bg-split::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+    .bg-split::before {
+      background: linear-gradient(165deg, #007c8a 0%, var(--teal-dark) 55%, #00363d 100%);
+      clip-path: polygon(0 0, var(--split-top) 0, var(--split-bottom) 100%, 0 100%);
+      opacity: 1;
+      transition: opacity 0.5s ease;
+    }
+    .bg-split::after {
+      background-color: var(--bg-dark);
+      background-image: url("https://i.imgur.com/OWm12Xn.png");
+      background-repeat: repeat;
+      background-size: 420px auto;
+      filter: brightness(1.22) contrast(1.1);
+      clip-path: polygon(var(--split-top) 0, 100% 0, 100% 100%, var(--split-bottom) 100%);
+    }
+    .board-inner {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr minmax(260px, 36vw);
+      height: 100vh;
+      max-height: 100vh;
+      min-height: 0;
+      overflow: hidden;
+      align-items: stretch;
+    }
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0;
+      background: transparent;
+      height: 100%;
+      min-height: 0;
+      max-height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar-stack {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      padding: 0 0 1rem;
+      gap: 0.75rem;
+    }
+    /* לוגו: צמוד לראש, צר, תחתית מעוגלת */
+    .logo-wrap {
+      align-self: center;
+      width: auto;
+      max-width: min(320px, 28vw);
+      margin: 0 auto;
+      padding: 0.55rem 0.75rem 0.85rem;
+      background: rgba(255,255,255,0.98);
+      border: 3px solid var(--yellow);
+      border-top: none;
+      border-radius: 0 0 999px 999px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.22);
+      animation: floatIn 1.2s ease-out both;
+    }
+    .logo-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: clamp(80px, 14vh, 200px);
+      object-fit: contain;
+    }
+    .datetime-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: auto;
+      padding: 0.5rem 1rem 0;
+      width: 100%;
+    }
+    .clock {
+      font-size: clamp(2.85rem, 6vw + 1rem, 6rem);
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 14px rgba(0,0,0,0.45), 0 0 18px rgba(0,0,0,0.25);
+      animation: floatIn 1s ease-out 0.12s both;
+    }
+    .date-line {
+      font-size: clamp(1.2rem, 1.8vw + 0.35rem, 2.15rem);
+      font-weight: 600;
+      color: var(--yellow);
+      text-align: center;
+      line-height: 1.4;
+      text-shadow: 0 1px 10px rgba(0,0,0,0.5);
+      animation: floatIn 1s ease-out 0.22s both;
+    }
+    .main {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      height: 100%;
+      max-height: 100vh;
+      min-height: 0;
+      position: relative;
+      background: transparent;
+      overflow: hidden;
+    }
+    /* כותרת על צורה נפרדת עם חיתוך אלכסוני */
+    .ribbon-wrap {
+      position: relative;
+      z-index: 2;
+      display: inline-block;
+      max-width: min(96%, min(52rem, 92vw));
+      margin-inline-end: auto;
+      margin-inline-start: 0;
+      margin-top: 0.35rem;
+      margin-bottom: 0.15rem;
+      filter: drop-shadow(0 4px 14px rgba(0,0,0,0.28));
+      animation: slideRibbon 0.75s ease-out both;
+    }
+    .ribbon {
+      background: rgba(0, 151, 167, 0.95);
+      color: #fff;
+      padding: 0.85rem 1.35rem 0.85rem 2.25rem;
+      font-size: clamp(1.2rem, 1.4vw + 0.55rem, 2.1rem);
+      font-weight: 700;
+      clip-path: polygon(2.25rem 0, 100% 0, 100% 100%, 0 100%);
+    }
+    .list-wrap {
+      flex: 1 1 auto;
+      overflow: hidden;
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 100%;
+      min-height: 0;
+    }
+    .list-clip {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    /* גלילה ידנית (עכבר/מגע) + אנימציה אוטומטית על הרשימה */
+    .list-scroll-port {
+      position: absolute;
+      inset: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .list-scroll-port::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    .list {
+      width: min(94%, min(72rem, 100% - 1.5rem));
+      max-width: 100%;
+      margin-inline-start: 0;
+      margin-inline-end: auto;
+      padding: 1rem 1.25rem 2rem 3%;
+      min-height: 100%;
+      position: relative;
+    }
+    .list.scrollable {
+      animation: slowScroll var(--scroll-duration, 60s) linear infinite alternate;
+    }
+    @keyframes slowScroll {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(var(--scroll-shift, 0)); }
+    }
+    .event-card {
+      position: relative;
+      background: var(--card-bg);
+      border-right: 3px solid var(--teal);
+      border-radius: 12px;
+      padding: clamp(1rem, 1.2vw, 1.35rem) clamp(1.1rem, 1.4vw, 1.5rem) clamp(1rem, 1.2vw, 1.35rem) clamp(0.95rem, 1.1vw, 1.25rem);
+      margin-bottom: 0.85rem;
+      display: grid;
+      grid-template-columns: minmax(100px, 16%) 1fr;
+      gap: 0.55rem 0.85rem;
+      align-items: start;
+      opacity: 0;
+      animation: cardIn 0.65s ease forwards;
+      transition: background 0.35s ease, transform 0.35s ease;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+    }
+    .event-card::before {
+      content: "";
+      position: absolute;
+      top: 0.65rem;
+      right: 0.65rem;
+      width: 1.25rem;
+      height: 3px;
+      background: var(--yellow);
+      border-radius: 2px;
+      opacity: 0.9;
+    }
+    .event-card:hover {
+      background: rgba(48, 48, 48, 0.95);
+      transform: translateX(-3px);
+    }
+    .room {
+      grid-row: 1 / span 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 0.15rem;
+      color: var(--yellow);
+      font-size: clamp(1rem, 1.1vw + 0.45rem, 1.75rem);
+      line-height: 1.25;
+    }
+    .room-label {
+      font-weight: 300;
+      font-size: 0.78em;
+      letter-spacing: 0.04em;
+      opacity: 0.92;
+    }
+    .room-name {
+      font-weight: 800;
+      font-size: 1.05em;
+    }
+    .title {
+      font-size: clamp(1.15rem, 1.15vw + 0.75rem, 2.45rem);
+      font-weight: 700;
+      color: var(--text-white);
+    }
+    .facilitator {
+      color: var(--orange);
+      font-size: clamp(0.95rem, 0.85vw + 0.55rem, 1.45rem);
+    }
+    .facilitator.is-empty {
+      display: none;
+    }
+    .times {
+      color: var(--blue);
+      font-size: clamp(0.95rem, 0.7vw + 0.5rem, 1.35rem);
+      font-variant-numeric: tabular-nums;
+    }
+    .empty, .error-msg {
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 1vw + 0.4rem, 1.45rem);
+      animation: fadeIn 0.8s ease both;
+    }
+    .error-msg { color: #ffcdd2; }
+    .hint {
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes floatIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideRibbon {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @media (max-width: 900px) {
+      :root {
+        --split-top: 100%;
+        --split-bottom: 100%;
+      }
+      .board-inner {
+        grid-template-columns: 1fr;
+        height: auto;
+        max-height: none;
+        min-height: 100vh;
+      }
+      .bg-split::before {
+        clip-path: polygon(0 0, 100% 0, 100% 42%, 0 42%);
+      }
+      .bg-split::after {
+        clip-path: polygon(0 38%, 100% 38%, 100% 100%, 0 100%);
+      }
+      .page-slide-stack {
+        clip-path: polygon(0 0, 100% 0, 100% 42%, 0 42%);
+      }
+      .sidebar-stack { height: auto; }
+      .list { width: 100%; margin-inline-end: 0; padding-inline: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="bg-split" aria-hidden="true"></div>
+    <div class="page-slide-stack" id="pageSlideStack" aria-hidden="true">
+      <div class="page-slide-media" id="pageSlideMedia"></div>
+      <div class="page-slide-veil"></div>
+    </div>
+    <div class="board-inner">
+      <main class="main">
+        <div class="ribbon-wrap">
+          <header class="ribbon">לוח יומי בפסגה</header>
+        </div>
+        <div class="list-wrap">
+          <div class="list-clip">
+            <div class="list-scroll-port" id="listScrollPort" aria-label="רשימת אירועים">
+              <div class="list" id="list"></div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="sidebar">
+        <div class="sidebar-stack">
+          <div class="logo-wrap" id="logoBox">
+            <img src="https://ma-pisga.schooly.co.il/wp-content/uploads/2025/05/Layer-46.png" alt="פסגה מעלה אדומים" width="280" height="120" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          </div>
+          <div class="datetime-stack">
+            <div class="clock" id="clock">--:--</div>
+            <div class="date-line" id="hebDate">...</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    var REFRESH_MS = 3 * 60 * 1000;
+    var initialPayload = {"ok":true,"serverNow":0,"hebrew":{"line1":"כ״ג בכסלו ה׳תשפ״ו | 3 בדצמבר 2025","line2":""},"slideshowUrls":[],"slideshowFileIds":[],"rows":[
+{"title":"למידה מבוססת פרויקטים בחט״ב","facilitator":"רונית לוי","room":"חדר ורוד","start":0,"end":0,"startLabel":"08:30","endLabel":"11:45"},
+{"title":"כלי בינה מלאכותית בהוראה","facilitator":"דוד כהן","room":"חדר טורקיז","start":0,"end":0,"startLabel":"09:00","endLabel":"12:15"},
+{"title":"פורום רכזי שכבה","facilitator":"","room":"אולם","start":0,"end":0,"startLabel":"12:30","endLabel":"14:00"},
+{"title":"הערכה חלופית במתמטיקה","facilitator":"מיכל ברק","room":"חדר צהוב","start":0,"end":0,"startLabel":"14:15","endLabel":"17:30"},
+{"title":"השתלמות מחנכים כיתות א-ג","facilitator":"אורית שמעוני","room":"חדר כחול","start":0,"end":0,"startLabel":"16:00","endLabel":"19:15"}
+]};
+
+    var slideTimer = null;
+    var slideLoadGen = 0;
+
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+    /** מסיר ניקוד (תואם לוגיקה ב-Code.gs) */
+    function stripHebrewNiqqud_(s) {
+      return String(s || '').replace(/[\u0591-\u05C7]/g, '');
+    }
+
+    function addHebrewGershayim_(s) {
+      s = String(s || '');
+      if (s.length < 2) return s;
+      if (s === 'טו' || s === 'טז') return s;
+      return s.slice(0, -1) + '\u05F4' + s.slice(-1);
+    }
+
+    function hebrewLetters1to99_(n) {
+      n = Math.floor(n);
+      if (n <= 0) return '';
+      if (n === 15) return 'טו';
+      if (n === 16) return 'טז';
+      var tens = Math.floor(n / 10);
+      var ones = n % 10;
+      var T = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+      var O = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+      var lo = '';
+      if (tens > 0) lo += T[tens];
+      if (ones > 0) lo += O[ones];
+      return lo;
+    }
+
+    function hebrewLetters1to999_(n) {
+      n = Math.floor(n);
+      if (n <= 0) return '';
+      var s = '';
+      while (n >= 400) {
+        s += 'ת';
+        n -= 400;
+      }
+      while (n >= 300) {
+        s += 'ש';
+        n -= 300;
+      }
+      while (n >= 200) {
+        s += 'ר';
+        n -= 200;
+      }
+      while (n >= 100) {
+        s += 'ק';
+        n -= 100;
+      }
+      if (n === 0) return addHebrewGershayim_(s);
+      s += hebrewLetters1to99_(n);
+      return addHebrewGershayim_(s);
+    }
+
+    /** שנה עברית מלאה, למשל 5786 → ה׳תשפ״ו */
+    function hebrewYearLettersHy_(hy) {
+      hy = Math.floor(hy);
+      if (hy < 1000) return String(hy);
+      var thousands = Math.floor(hy / 1000);
+      var rem = hy % 1000;
+      var pref = '';
+      if (thousands === 5) pref = 'ה\u05F3';
+      else if (thousands === 6) pref = 'ו\u05F3';
+      else if (thousands === 7) pref = 'ז\u05F3';
+      else if (thousands === 8) pref = 'ח\u05F3';
+      else pref = hebrewLetters1to999_(thousands) + '\u05F3';
+      return pref + hebrewLetters1to999_(rem);
+    }
+
+    function hebrewDayLetters_(d) {
+      d = Math.floor(d);
+      if (d < 1 || d > 30) return String(d);
+      return addHebrewGershayim_(hebrewLetters1to99_(d));
+    }
+
+    /** יום/חודש/שנה במספרים בלוח העברי (ירושלים) */
+    function parseHebrewCalNumericPartsJerusalem_(date) {
+      var f = new Intl.DateTimeFormat('en-GB', {
+        calendar: 'hebrew',
+        timeZone: 'Asia/Jerusalem',
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric'
+      });
+      var parts = f.formatToParts(date);
+      var y = NaN;
+      var m = NaN;
+      var day = NaN;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === 'year') y = parseInt(parts[i].value, 10);
+        if (parts[i].type === 'month') m = parseInt(parts[i].value, 10);
+        if (parts[i].type === 'day') day = parseInt(parts[i].value, 10);
+      }
+      if (isNaN(y) || isNaN(m) || isNaN(day)) return null;
+      return { y: y, m: m, d: day };
+    }
+
+    function hebrewMonthWithBe_(monthLong) {
+      var m = stripHebrewNiqqud_(monthLong).replace(/\s+/g, ' ').trim();
+      if (!m) return m;
+      if (m.charAt(0) === 'ב') return m;
+      return 'ב' + m;
+    }
+
+    /** שעון 24 שעות לפי Asia/Jerusalem */
+    function tickClock() {
+      var d = new Date();
+      var s = '';
+      try {
+        var parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Jerusalem',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23'
+        }).formatToParts(d);
+        var hh = '';
+        var mm = '';
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === 'hour') hh = pad(parseInt(parts[i].value, 10));
+          if (parts[i].type === 'minute') mm = pad(parseInt(parts[i].value, 10));
+        }
+        s = hh + ':' + mm;
+      } catch (e) {
+        s = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+      document.getElementById('clock').textContent = s;
+    }
+
+    function applyHebrewAndSlides(p) {
+      var hebEl = document.getElementById('hebDate');
+      if (p && p.hebrew && p.hebrew.line1) {
+        hebEl.textContent = p.hebrew.line1;
+      } else {
+        hebEl.textContent = fallbackHebrewLine_(new Date());
+      }
+      initSlideshow(p);
+    }
+
+    function fallbackHebrewLine_(d) {
+      try {
+        var greg = d.toLocaleDateString('he-IL', {
+          timeZone: 'Asia/Jerusalem',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+        var heb = '';
+        try {
+          var cal = parseHebrewCalNumericPartsJerusalem_(d);
+          if (cal) {
+            var monthLong = new Intl.DateTimeFormat('he-IL', {
+              calendar: 'hebrew',
+              timeZone: 'Asia/Jerusalem',
+              month: 'long'
+            }).format(d);
+            monthLong = hebrewMonthWithBe_(monthLong);
+            heb =
+              hebrewDayLetters_(cal.d) + ' ' + monthLong + ' ' + hebrewYearLettersHy_(cal.y);
+          } else {
+            heb = d.toLocaleDateString('he-IL', {
+              calendar: 'hebrew',
+              timeZone: 'Asia/Jerusalem',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric'
+            });
+          }
+        } catch (e1) {
+          heb = greg;
+        }
+        return heb + ' | ' + greg;
+      } catch (e2) {
+        return '';
+      }
+    }
+
+    /** @param {Object} p payload (slideshowUrls, slideshowFileIds) */
+    function initSlideshow(p) {
+      if (slideTimer) {
+        clearInterval(slideTimer);
+        slideTimer = null;
+      }
+      var media = document.getElementById('pageSlideMedia');
+      var pageRoot = document.querySelector('.page');
+      if (media) media.innerHTML = '';
+      if (pageRoot) pageRoot.classList.remove('has-slides');
+      var urlsFromSheet = p && p.slideshowUrls && p.slideshowUrls.length ? p.slideshowUrls : [];
+      if (urlsFromSheet.length) {
+        startSlideshowWithUrls_(urlsFromSheet.filter(function (u) {
+          return u && /^https?:\/\//i.test(String(u));
+        }));
+        return;
+      }
+      var fileIds = p && p.slideshowFileIds ? p.slideshowFileIds : [];
+      if (!fileIds || !fileIds.length) {
+        if (media) media.innerHTML = '';
+        return;
+      }
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        var gen = ++slideLoadGen;
+        var urls = [];
+        var i = 0;
+        function stepLoadSlide() {
+          if (gen !== slideLoadGen) return;
+          if (i >= fileIds.length) {
+            startSlideshowWithUrls_(urls.filter(Boolean));
+            return;
+          }
+          var fid = fileIds[i];
+          google.script.run
+            .withSuccessHandler(function (u) {
+              if (gen !== slideLoadGen) return;
+              if (u) urls.push(u);
+              i++;
+              stepLoadSlide();
+            })
+            .withFailureHandler(function () {
+              if (gen !== slideLoadGen) return;
+              i++;
+              stepLoadSlide();
+            })
+            .getSlideshowImageDataUrlSingle(fid);
+        }
+        stepLoadSlide();
+        return;
+      }
+      startSlideshowWithUrls_([]);
+    }
+
+    /** @param {string[]} urls */
+    function startSlideshowWithUrls_(urls) {
+      if (slideTimer) {
+        clearInterval(slideTimer);
+        slideTimer = null;
+      }
+      var media = document.getElementById('pageSlideMedia');
+      var pageRoot = document.querySelector('.page');
+      if (!media) return;
+      if (!urls || !urls.length) {
+        media.innerHTML = '';
+        if (pageRoot) pageRoot.classList.remove('has-slides');
+        return;
+      }
+      if (pageRoot) pageRoot.classList.add('has-slides');
+      media.innerHTML = '<img class="slide-bg visible" alt="" decoding="async" loading="eager" referrerpolicy="no-referrer">';
+      var img = media.querySelector('img');
+      if (img) img.referrerPolicy = 'no-referrer';
+      var idx = 0;
+      function driveFileIdFromUrl_(u) {
+        var s = String(u || '');
+        var m = s.match(/googleusercontent\.com\/d\/([^\/\?#]+)/);
+        if (m) return m[1];
+        m = s.match(/[?&]id=([^&]+)/);
+        return m ? decodeURIComponent(m[1]) : null;
+      }
+      img.onerror = function () {
+        var cur = String(img.src || '');
+        var id = driveFileIdFromUrl_(cur);
+        if (!id) {
+          img.onerror = null;
+          return;
+        }
+        if (cur.indexOf('drive.google.com/thumbnail') === -1) {
+          img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200';
+          return;
+        }
+        if (cur.indexOf('uc?export=view') === -1) {
+          img.src = 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(id);
+          return;
+        }
+        img.onerror = null;
+      };
+      img.src = urls[0];
+      img.classList.add('visible');
+      slideTimer = setInterval(function () {
+        idx = (idx + 1) % urls.length;
+        img.classList.remove('visible');
+        setTimeout(function () {
+          img.src = urls[idx];
+          function done() {
+            img.classList.add('visible');
+          }
+          if (img.complete) done();
+          else img.onload = done;
+        }, 480);
+      }, 8000);
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function roomColumnHtml(roomRaw) {
+      var r = String(roomRaw || '').trim();
+      var name = !r || r === '—' ? '—' : r;
+      if (/^חדר\s+/i.test(name)) name = name.replace(/^חדר\s+/i, '').trim() || '—';
+      return '<div class="room"><div class="room-label">חדר</div><div class="room-name">' + escapeHtml(name) + '</div></div>';
+    }
+
+    function renderRows(payload) {
+      applyHebrewAndSlides(payload);
+
+      var list = document.getElementById('list');
+      list.className = 'list';
+      list.style.removeProperty('--scroll-duration');
+      list.style.removeProperty('--scroll-shift');
+
+      if (!payload || !payload.ok) {
+        list.innerHTML = '<div class="error-msg">' + escapeHtml((payload && payload.error) || 'שגיאה בטעינת הנתונים') +
+          '<p class="hint">גיליון "לוח" + אופציונלי טאב "תמונות" (קישורי https בעמודה A). DRIVE_FOLDER_ID אם אין קישורים בגיליון.</p></div>';
+        adjustScrollIfNeeded(list);
+        return;
+      }
+
+      var rows = payload.rows || [];
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty">אין אירועים מתוכננים להיום.<p class="hint">בגיליון "לוח": start/end כ־HH:mm. כותרת שמתחילה ב־- מוסתרת. טאב "תמונות" לקישורי תמונה.</p></div>';
+        adjustScrollIfNeeded(list);
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var delay = Math.min(0.35 + i * 0.08, 1.2);
+        var fac = escapeHtml(r.facilitator || '');
+        html += '<article class="event-card" style="animation-delay:' + delay + 's">';
+        html += roomColumnHtml(r.room);
+        html += '<div class="title">' + escapeHtml(r.title || '') + '</div>';
+        html += '<div class="facilitator' + (fac ? '' : ' is-empty') + '">' + fac + '</div>';
+        html += '<div class="times">' + escapeHtml(r.startLabel) + ' – ' + escapeHtml(r.endLabel) + '</div>';
+        html += '</article>';
+      }
+      list.innerHTML = html;
+      adjustScrollIfNeeded(list);
+    }
+
+    function adjustScrollIfNeeded(listEl) {
+      var port = listEl.parentElement;
+      if (!port || !port.classList.contains('list-scroll-port')) return;
+      requestAnimationFrame(function () {
+        var cards = listEl.querySelectorAll('.event-card').length;
+        var overflow = listEl.scrollHeight - port.clientHeight;
+        var needScroll = cards >= 5 || overflow > 40;
+        listEl.classList.remove('scrollable');
+        listEl.style.removeProperty('--scroll-duration');
+        listEl.style.removeProperty('--scroll-shift');
+        if (needScroll && overflow > 8) {
+          listEl.classList.add('scrollable');
+          var dur = Math.max(50, Math.min(140, overflow / 6));
+          listEl.style.setProperty('--scroll-duration', dur + 's');
+          listEl.style.setProperty('--scroll-shift', '-' + overflow + 'px');
+        }
+      });
+    }
+
+    function refreshFromServer() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(renderRows)
+        .withFailureHandler(function (e) {
+          renderRows({ ok: false, error: String(e && e.message ? e.message : e) });
+        })
+        .getTodaySchedulePayload();
+    }
+
+    /* גלילה במקלדת — הפס מוסתר אבל גלגלת עדיין עובדת */
+    document.addEventListener('keydown', function (e) {
+      var port = document.getElementById('listScrollPort');
+      if (!port || port.scrollHeight <= port.clientHeight + 1) return;
+      var line = Math.max(48, Math.round(port.clientHeight * 0.12));
+      var page = Math.round(port.clientHeight * 0.85);
+      var d = 0;
+      if (e.key === 'ArrowDown') d = line;
+      else if (e.key === 'ArrowUp') d = -line;
+      else if (e.key === 'PageDown') d = page;
+      else if (e.key === 'PageUp') d = -page;
+      else return;
+      port.scrollTop += d;
+      e.preventDefault();
+    });
+
+    tickClock();
+    setInterval(tickClock, 1000);
+    renderRows(initialPayload);
+    setInterval(refreshFromServer, REFRESH_MS);
+  </script>
+</body>
+</html>
